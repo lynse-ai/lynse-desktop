@@ -4,6 +4,22 @@
 <dict>
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
+  <!-- The webview UI localizes itself, but AppKit surfaces (open/save panels,
+       print dialogs, TCC prompts) localize against the bundle's declared
+       languages. Without these entries a Chinese system got English panels
+       (CNB issue #39). The matching .lproj folders ship under Resources via
+       the bundle.resources map; CFBundleAllowMixedLocalizations keeps the
+       webview's own i18n in charge of the app chrome. -->
+  <key>CFBundleAllowMixedLocalizations</key>
+  <true/>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>zh-Hans</string>
+    <string>zh-Hant</string>
+    <string>ja</string>
+    <string>ko</string>
+  </array>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.productivity</string>
   <!-- Full access (not write-only): the save path resolves the default

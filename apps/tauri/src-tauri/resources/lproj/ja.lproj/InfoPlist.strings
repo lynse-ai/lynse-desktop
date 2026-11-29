@@ -1,0 +1,6 @@
+"NSCalendarsFullAccessUsageDescription" = "Lynse は、既定のカレンダーの選択と、確認後のタスクのカレンダーへの書き込みのためにカレンダーへのアクセスを必要とします。";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Lynse は、確認後にのみタスクをカレンダーに書き込みます。";
+"NSCameraUsageDescription" = "Lynse は、写真を撮ってアシスタントメッセージに添付する場合にのみカメラを使用します。";
+"NSMicrophoneUsageDescription" = "Lynse はマイクを使用して発言を記録し、リアルタイムの二言語字幕を生成します。";
+"NSScreenCaptureUsageDescription" = "Lynse は、会議アプリが再生する音声を取り込みリアルタイムの二言語字幕を生成するために画面収録の権限を必要とします。画面そのものは録画・保存されません。";
+"NSSystemAudioCaptureUsageDescription" = "Lynse はシステム音声を取り込み、リモート会議の音声を記録してリアルタイムの二言語字幕を生成します。";

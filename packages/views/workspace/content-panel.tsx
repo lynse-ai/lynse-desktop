@@ -10,6 +10,7 @@ import {
   MessageSquare,
   List,
   MoreHorizontal,
+  Network,
   X,
   Plus,
   RefreshCw,
@@ -33,6 +34,7 @@ import { TAB_BAR_HEIGHT } from "./layout-constants";
 import { api } from "@lynse/core/api/client";
 import type { MeetingNotes } from "@lynse/core/api";
 import { emitPluginEvent } from "../plugins";
+import { MindMapPanel } from "./mind-map-panel";
 import { SummaryMarkdownEditor } from "./summary-editor";
 import { DockedMarkdownToolbar } from "./center-panel/docked-toolbar";
 import { DeleteConfirmDialog } from "./delete-confirm-dialog";
@@ -1241,6 +1243,13 @@ export function ContentPanel() {
             <Clock className="size-3.5" />
             <span>{t("workspace.chapters")}</span>
           </TabButton>
+          <TabButton
+            active={contentTab === "mindmap"}
+            onClick={() => setContentTab("mindmap")}
+          >
+            <Network className="size-3.5" />
+            <span>{t("workspace.mindmap")}</span>
+          </TabButton>
           {liveNotes && (
             <TabButton
               active={contentTab === "notes"}
@@ -1561,6 +1570,16 @@ export function ContentPanel() {
                       ) : (
                         <NoContentState label={t("workspace.no_outline")} />
                       )
+                    )}
+
+                    {/* Interactive mind map: the pipeline's self-contained HTML
+                        document in a sandboxed iframe (mobile-parity, #18). */}
+                    {contentTab === "mindmap" && (
+                      <MindMapPanel
+                        fileId={selectedItemId}
+                        isLocal={isLocalSelectedItem}
+                        teamId={files?.find((file) => file.id === selectedItemId)?.teamId}
+                      />
                     )}
 
                     {(contentTab === "transcription" || contentTab === "chapters" || contentTab === "notes") && (

@@ -46,7 +46,9 @@ test("Windows report previews load JPEGs and recover from a failed image load", 
   expect(jpeg.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
 
   await page.getByRole("button", { name: "E2", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Report an issue", exact: true }).click();
+  // 101bc499 appended a hotkey hint to the menu item's accessible name
+  // ("Report an issue Ctrl+Shift+B" / "⌘⇧B"), so match by prefix.
+  await page.getByRole("menuitem", { name: /^Report an issue/ }).click();
   const dialog = page.getByRole("dialog");
   const image = dialog.getByRole("img", { name: "Screenshot", exact: true });
   await expect(image).toHaveAttribute("src", "http://local-media.localhost/staging%3Areport-1.jpg");

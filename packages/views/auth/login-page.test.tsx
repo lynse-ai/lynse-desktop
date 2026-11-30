@@ -39,6 +39,12 @@ beforeEach(() => {
   const client = new ApiClient("https://gapp.lynse.cn");
   setApiInstance(client);
   setApiTransportMode("direct");
+  // eb9307b4 made the system timezone authoritative for the default edition
+  // (non-China zones -> intl, which hides phone/WeChat sign-in). jsdom always
+  // resolves the host timezone, so these CN-edition scenarios must pin the
+  // edition instead of leaning on detection; tests that need intl set
+  // "lynse_edition" explicitly and still win.
+  localStorage.setItem("lynse_edition", "cn");
   const saved = new Map<string, string>();
   auth = createAuthStore({ api: client, storage: {
     getItem: (key) => saved.get(key) ?? null,
@@ -73,6 +79,7 @@ afterEach(() => {
   configureBuildChannel("official");
   vi.mocked(hasDevApiAuth).mockReturnValue(false);
   vi.mocked(isTestMode).mockReturnValue(false);
+  localStorage.removeItem("lynse_edition");
 });
 
 async function start() {

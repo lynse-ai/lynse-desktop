@@ -24,8 +24,10 @@ function errorKey(error: unknown): string {
   if (text.includes("file_too_large") || text.includes("Move files into a folder")) return "file_too_large";
   if (error instanceof ApiError && error.status === 409) return "changed";
   // Session rotation and infrastructure failures get precise wording instead
-  // of the generic unfinished-operation fallback.
-  return memoryRequestErrorKey(error) ?? "failed";
+  // of the generic unfinished-operation fallback. memoryRequestErrorKey
+  // returns fully-qualified "memory_manager.*" keys; strip the namespace so
+  // the caller's single prefix stays correct instead of doubling it.
+  return memoryRequestErrorKey(error)?.replace(/^memory_manager\./, "") ?? "failed";
 }
 
 function Sources({ members }: { members: MemoryFileMember[] }) {

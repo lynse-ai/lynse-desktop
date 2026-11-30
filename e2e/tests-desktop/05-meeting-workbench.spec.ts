@@ -317,7 +317,9 @@ test("cloud memory keeps offline edits and saves them once the connection return
   const editor = library.getByRole("textbox", {name:"Memory content",exact:true});
   await editor.fill("# Offline correction");
   await library.getByRole("button", {name:"Save",exact:true}).click();
-  await expect(library.getByRole("alert")).toContainText("The operation could not be completed");
+  // 101bc499 mapped 5xx save failures to the precise connection-failed
+  // wording instead of the generic unfinished-operation fallback.
+  await expect(library.getByRole("alert")).toContainText("Couldn't connect to the memory service");
   await expect(editor).toHaveValue("# Offline correction");
   // Back online: the library refreshes itself and the retry persists the draft.
   memory.saveFailure.failSave = false;

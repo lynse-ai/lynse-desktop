@@ -383,6 +383,18 @@ export interface ChatToolUse {
   startedAt?: number;
 }
 
+/**
+ * A user's explicit rating of one assistant reply, mirrored as a Langfuse
+ * score on the turn's trace. `scoreId` is the Langfuse id kept so a later
+ * click can replace or remove the score instead of stacking duplicates.
+ */
+export interface ChatMessageFeedback {
+  /** 1 = thumbs up, 0 = thumbs down (Langfuse boolean score values). */
+  value: 1 | 0;
+  scoreId?: string;
+  comment?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -439,6 +451,14 @@ export interface ChatMessage {
   workbuddyAuthRequired?: boolean;
   workbuddyAuthReason?: string;
   workbuddyStopReason?: string;
+  /**
+   * Langfuse trace id reported by the turn's done frame. Feedback buttons
+   * only appear once this exists: without a trace there is nowhere to put
+   * the score.
+   */
+  traceId?: string;
+  /** The user's current rating of this reply (absent = not rated yet). */
+  feedback?: ChatMessageFeedback;
 }
 
 /**
@@ -570,6 +590,8 @@ export type ChatStreamEvent =
       workbuddyStopReason?: string;
       /** Follow-up questions the backend suggests after this answer. */
       suggestions?: string[];
+      /** Langfuse trace id for this turn, used to attach user feedback scores. */
+      traceId?: string;
     }
   | { type: "error"; message: string; /** True when the fix is re-authorizing WorkBuddy. */ workbuddyAuthRequired?: boolean }
   | { type: "workbuddy_session"; session: WorkBuddyCloudSession }

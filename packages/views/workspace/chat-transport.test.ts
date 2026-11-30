@@ -1122,6 +1122,18 @@ describe("parseChatStreamData", () => {
       (parseChatStreamData(JSON.stringify({ type: "done", text: "a", suggestions: [1, null] }))[0] as { suggestions?: string[] }).suggestions,
       ).toEqual([]);
   });
+
+  it("parses the Langfuse trace id from done frames and their aliases", () => {
+    for (const key of ["traceId", "trace_id", "langfuse_trace_id"]) {
+      const done = parseChatStreamData(
+        JSON.stringify({ type: "done", text: "ok", [key]: "tr_123" }),
+      )[0] as { traceId?: string };
+      expect(done.traceId).toBe("tr_123");
+    }
+    expect(
+      (parseChatStreamData('{"type":"done","text":"ok"}')[0] as { traceId?: string }).traceId,
+    ).toBeUndefined();
+  });
 });
 
 describe("transport selection by server", () => {

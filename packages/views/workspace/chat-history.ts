@@ -1,4 +1,4 @@
-import type { ChatAssistant, ChatConversation, ChatMessage } from "./types";
+import type { ChatAssistant, ChatConversation, ChatMessage, ChatMessageFeedback } from "./types";
 import { stripSkillMarker } from "./chat-skill-ref";
 
 const CHAT_HISTORY_STORAGE_PREFIX = "lynse_ai_chat_history_v1";
@@ -20,7 +20,19 @@ function isChatMessage(value: unknown): value is ChatMessage {
     typeof message.id === "string" &&
     (message.role === "user" || message.role === "assistant") &&
     typeof message.content === "string" &&
-    typeof message.timestamp === "number"
+    typeof message.timestamp === "number" &&
+    (message.traceId === undefined || typeof message.traceId === "string") &&
+    (message.feedback === undefined || isMessageFeedback(message.feedback))
+  );
+}
+
+function isMessageFeedback(value: unknown): value is ChatMessageFeedback {
+  if (!value || typeof value !== "object") return false;
+  const feedback = value as Partial<ChatMessageFeedback>;
+  return (
+    (feedback.value === 0 || feedback.value === 1) &&
+    (feedback.scoreId === undefined || typeof feedback.scoreId === "string") &&
+    (feedback.comment === undefined || typeof feedback.comment === "string")
   );
 }
 

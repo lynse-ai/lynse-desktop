@@ -68,6 +68,7 @@ import { ChatConnectionCards } from "./chat-connection-cards";
 import { ThinkingBlock, ToolActivity } from "./chat-reasoning";
 import { FollowUpChips } from "./chat-follow-ups";
 import { ChatSources } from "./chat-sources";
+import { ChatMessageFeedback } from "./chat-message-feedback";
 import {
   mergeContextFileIds,
   type AttachmentDraft,
@@ -1331,6 +1332,14 @@ function AssistantMessage({
             </>
           )}
         </Button>
+      )}
+
+      {!isStreaming && message.traceId && (
+        <ChatMessageFeedback
+          messageId={message.id}
+          traceId={message.traceId}
+          feedback={message.feedback}
+        />
       )}
 
       {!isStreaming && todoCandidates.length > 0 && (

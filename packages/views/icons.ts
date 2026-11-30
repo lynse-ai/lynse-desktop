@@ -60,6 +60,8 @@ export {
   Upload,           // Upload action
   Copy,             // Copy to clipboard
   Check,            // Confirm / Copied
+  ThumbsUp,         // Like an assistant reply
+  ThumbsDown,       // Dislike an assistant reply
   CheckCircle2,     // Task completed indicator / Done column
   Pencil,           // Rename / Edit inline; screenshot annotation pen
   ArrowUpRight,     // Screenshot annotation arrow tool

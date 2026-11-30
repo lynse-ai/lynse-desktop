@@ -25,6 +25,7 @@ import { ChatHistorySidebar } from "../../chat/chat-history-sidebar";
 import { ThinkingBlock, ToolActivity } from "../../chat/chat-reasoning";
 import { FollowUpChips } from "../../chat/chat-follow-ups";
 import { ChatSources } from "../../chat/chat-sources";
+import { ChatMessageFeedback } from "../../chat/chat-message-feedback";
 
 export function ChatPanel() {
   const selectedItemId = useWorkspaceStore((s) => s.selectedItemId);
@@ -274,6 +275,14 @@ export function ChatPanel() {
                           {t("chat.assistant_badge")}
                         </span>
                       </div>
+                      {!messageIsStreaming && msg.traceId && (
+                        <ChatMessageFeedback
+                          messageId={msg.id}
+                          traceId={msg.traceId}
+                          feedback={msg.feedback}
+                          compact
+                        />
+                      )}
                       {msg.content && !msg.error && (
                         <button
                           type="button"

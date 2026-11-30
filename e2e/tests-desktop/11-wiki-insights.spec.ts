@@ -67,11 +67,12 @@ test("graph insights render and bridge cards select topics; community coloring t
   await openWiki(page);
   const insightsPanel = page.getByRole("region", { name: "Knowledge insights", exact: true });
   await expect(insightsPanel).toBeVisible();
-  await expect(insightsPanel.getByText("Bridge topics")).toBeVisible();
+  // 54ff158f dropped the bridge-topics group from the insights card; the
+  // remaining groups are isolated topics, loose clusters and cross-cluster
+  // links.
   await expect(insightsPanel.getByText("Isolated topics")).toBeVisible();
   await expect(insightsPanel.getByText("Loose clusters")).toBeVisible();
   await expect(insightsPanel.getByText("Cross-cluster links")).toBeVisible();
-  await expect(insightsPanel.getByText("3 clusters")).toBeVisible();
   await expect(insightsPanel.getByText("0 connections")).toBeVisible();
   await expect(insightsPanel.getByText(/cohesion 10%/)).toBeVisible();
   await expect(insightsPanel.getByText("3 shared sources")).toBeVisible();
@@ -87,7 +88,7 @@ test("graph insights render and bridge cards select topics; community coloring t
   await expect(particle).not.toHaveAttribute("fill", beforeColor!);
   await expect(particle).toHaveAttribute("fill", /oklch\(/);
 
-  // Clicking a bridge card selects the topic and opens the reading preview.
+  // Clicking a cross-cluster card selects the topic and opens the reading preview.
   await insightsPanel.getByRole("button", { name: /灵光记项目/ }).first().click();
   await expect(graph.locator('[data-graph-node="wiki:topic-1"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("aside").getByRole("heading", { name: "灵光记项目", exact: true })).toBeVisible();

@@ -619,6 +619,14 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           workbuddyAuthReason: evt.workbuddyAuthRequired ? evt.message : m.workbuddyAuthReason,
           status: undefined,
         }));
+        // An error event is terminal for this turn. Clear the run registry
+        // now so `isLoading` (and the composer's "Generating…" caption) stops
+        // even if the transport keeps its promise pending after the error —
+        // e.g. a lynclaw SSE error frame that leaves the stream open.
+        if (runs.get(conversationId)?.assistantId === assistantId) {
+          runs.delete(conversationId);
+          syncRunState();
+        }
         break;
     }
   };

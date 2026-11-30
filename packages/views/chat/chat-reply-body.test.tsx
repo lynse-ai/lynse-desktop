@@ -18,6 +18,11 @@ describe("interrupted chat replies", () => {
     expect(screen.getByTestId("markdown").textContent).toBe("**原回复**");
     expect(screen.getByRole("alert").textContent).toBe("chat.reply_incomplete");
   });
+  it("does not duplicate the agent's complete busy copy under a generic header", () => {
+    render(<ChatReplyBody message={{ content: "I'll pull up that meeting again.", error: true, errorMessage: "The system is busy. Please try again later." }} isStreaming={false} />);
+    expect(screen.getByRole("alert").textContent).toBe("The system is busy. Please try again later.");
+    expect(screen.getByRole("alert").textContent).not.toContain("chat.reply_incomplete");
+  });
   it("recognizes old error-only histories without rendering them as an answer", () => {
     render(<ChatReplyBody message={{ content: "Error: timeout", error: true }} isStreaming={false} />);
     expect(screen.queryByTestId("markdown")).toBeNull();

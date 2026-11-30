@@ -672,6 +672,16 @@ describe("interrupted reply details", () => {
     });
     await vi.waitFor(() => expect(window.localStorage.getItem("lynse_ai_chat_history_v1:error-user")).toContain("图文生成超时"));
   });
+  it("stops the generating state as soon as a terminal error event arrives", () => {
+    store.getState().sendMessage("hello");
+    expect(store.getState().isLoading).toBe(true);
+    emit(fake.runs[0]!, { type: "error", message: "The system is busy. Please try again later." });
+    expect(store.getState().isLoading).toBe(false);
+    expect(store.getState().workingConversationIds).toEqual([]);
+    expect(store.getState().messages.at(-1)).toMatchObject({
+      error: true, errorMessage: "The system is busy. Please try again later.",
+    });
+  });
   it("removes a stale failure when an authoritative done result arrives", () => {
     store.getState().sendMessage("hello");
     const run = fake.runs[0]!;

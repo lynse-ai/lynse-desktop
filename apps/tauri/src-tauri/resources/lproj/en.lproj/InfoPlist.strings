@@ -1,0 +1,6 @@
+"NSCalendarsFullAccessUsageDescription" = "Lynse needs calendar access to pick your default calendar and write tasks to it only after you confirm.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Lynse writes tasks to your calendar only after you confirm.";
+"NSCameraUsageDescription" = "Lynse uses the camera only when you choose to take a photo and attach it to an assistant message.";
+"NSMicrophoneUsageDescription" = "Lynse uses the microphone to record your speech and produce live bilingual subtitles.";
+"NSScreenCaptureUsageDescription" = "Lynse needs screen recording permission to capture the audio played by meeting apps and generate live bilingual subtitles; your screen is never recorded or stored.";
+"NSSystemAudioCaptureUsageDescription" = "Lynse captures system audio to record remote meeting sound and generate live bilingual subtitles.";

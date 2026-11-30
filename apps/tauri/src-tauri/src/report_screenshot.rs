@@ -160,9 +160,12 @@ pub async fn report_stage_screenshot_copy(
 }
 
 /// Decode the staged capture and blend the (optionally resized) overlay onto
-/// it. Shared by the JPEG save path and the PNG clipboard-copy path.
-fn composited_canvas(base_jpeg: &[u8], overlay_png: &[u8]) -> CommandResult<image::RgbaImage> {
-    let mut canvas = image::load_from_memory_with_format(base_jpeg, image::ImageFormat::Jpeg)
+/// it. Shared by the JPEG save path and the PNG clipboard-copy path. The base
+/// format is sniffed from its magic bytes: the paperclip attachment flow
+/// stages user-picked PNG/WebP files under the same `report-` prefix, so the
+/// capture is not always a JPEG here.
+fn composited_canvas(base_image: &[u8], overlay_png: &[u8]) -> CommandResult<image::RgbaImage> {
+    let mut canvas = image::load_from_memory(base_image)
         .map_err(|error| format!("screenshot decoding failed: {error}"))?
         .to_rgba8();
     let overlay = image::load_from_memory_with_format(overlay_png, image::ImageFormat::Png)
@@ -185,10 +188,10 @@ fn composited_canvas(base_jpeg: &[u8], overlay_png: &[u8]) -> CommandResult<imag
 /// Alpha-blend the overlay onto the base capture and re-encode as JPEG. A
 /// mismatched overlay is resized rather than rejected so the annotation
 /// geometry stays put even if the renderer's canvas rounding drifts a pixel.
-fn composite_annotation(base_jpeg: &[u8], overlay_png: &[u8]) -> CommandResult<Vec<u8>> {
+fn composite_annotation(base_image: &[u8], overlay_png: &[u8]) -> CommandResult<Vec<u8>> {
     use std::io::Cursor;
 
-    let canvas = composited_canvas(base_jpeg, overlay_png)?;
+    let canvas = composited_canvas(base_image, overlay_png)?;
 
     // A notch above the capture's quality 85: strokes are thin, high-contrast
     // edges that JPEG ringing would smear.
@@ -203,15 +206,15 @@ fn composite_annotation(base_jpeg: &[u8], overlay_png: &[u8]) -> CommandResult<V
 /// Composite the overlay onto the capture and encode as PNG — the only image
 /// format the async clipboard API accepts. An empty `overlay_png` (nothing
 /// drawn yet) skips compositing and just re-encodes the capture.
-fn compose_annotation_png(base_jpeg: &[u8], overlay_png: &[u8]) -> CommandResult<Vec<u8>> {
+fn compose_annotation_png(base_image: &[u8], overlay_png: &[u8]) -> CommandResult<Vec<u8>> {
     use std::io::Cursor;
 
     let canvas = if overlay_png.is_empty() {
-        image::load_from_memory_with_format(base_jpeg, image::ImageFormat::Jpeg)
+        image::load_from_memory(base_image)
             .map_err(|error| format!("screenshot decoding failed: {error}"))?
             .to_rgba8()
     } else {
-        composited_canvas(base_jpeg, overlay_png)?
+        composited_canvas(base_image, overlay_png)?
     };
     let mut png = Cursor::new(Vec::new());
     image::DynamicImage::ImageRgba8(canvas)
@@ -610,6 +613,29 @@ mod tests {
         let base = encode(image::RgbaImage::from_pixel(4, 4, RED), image::ImageFormat::Jpeg);
         assert!(composite_annotation(b"not a jpeg", &[]).is_err());
         assert!(composite_annotation(&base, b"not a png").is_err());
+    }
+
+    /// Issue #40: paperclip attachments stage user-picked PNG files under the
+    /// same `report-` prefix, so the annotator's base is not always JPEG — a
+    /// PNG base decoded as JPEG fails with "Illegal start bytes:8950" (the
+    /// PNG magic). The composite must sniff the format instead.
+    #[test]
+    fn composite_accepts_a_png_base_capture() {
+        let base = encode(image::RgbaImage::from_pixel(16, 16, RED), image::ImageFormat::Png);
+        let overlay = encode(half_painted_overlay(16), image::ImageFormat::Png);
+
+        let out = decode(&composite_annotation(&base, &overlay).expect("png base composites"));
+        assert!(out.get_pixel(2, 2)[2] > out.get_pixel(2, 2)[0]);
+        assert!(out.get_pixel(13, 13)[0] > out.get_pixel(13, 13)[2]);
+    }
+
+    #[test]
+    fn png_copy_accepts_a_png_base_capture() {
+        let base = encode(image::RgbaImage::from_pixel(8, 8, RED), image::ImageFormat::Png);
+
+        let out = decode_png_copy(&compose_annotation_png(&base, &[]).expect("png base recopies"));
+        let pixel = out.get_pixel(4, 4);
+        assert!(pixel[0] > pixel[2], "plain copy stays red, got {pixel:?}");
     }
 
     /// Decode a `compose_annotation_png` product back into RGB probes.

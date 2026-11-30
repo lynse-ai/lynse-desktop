@@ -1,0 +1,6 @@
+"NSCalendarsFullAccessUsageDescription" = "Lynse 需要日曆權限來選擇預設日曆，並僅在你確認後將待辦寫入系統日曆。";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "Lynse 僅在你確認後將待辦寫入系統日曆。";
+"NSCameraUsageDescription" = "Lynse 僅在你選擇拍照時使用相機，將確認的照片加入小靈助手訊息。";
+"NSMicrophoneUsageDescription" = "Lynse 使用麥克風記錄你的發言並產生即時雙語字幕。";
+"NSScreenCaptureUsageDescription" = "Lynse 需要螢幕錄製權限來擷取系統播放的會議聲音並產生即時雙語字幕；不會錄製或儲存你的螢幕畫面。";
+"NSSystemAudioCaptureUsageDescription" = "Lynse 擷取系統音訊，以記錄遠端會議聲音並產生即時雙語字幕。";

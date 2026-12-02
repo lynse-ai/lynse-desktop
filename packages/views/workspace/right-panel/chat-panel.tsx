@@ -25,6 +25,7 @@ import { ChatHistorySidebar } from "../../chat/chat-history-sidebar";
 import { ThinkingBlock, ToolActivity } from "../../chat/chat-reasoning";
 import { FollowUpChips } from "../../chat/chat-follow-ups";
 import { ChatSources } from "../../chat/chat-sources";
+import { ChatMessageFeedback } from "../../chat/chat-message-feedback";
 
 export function ChatPanel() {
   const selectedItemId = useWorkspaceStore((s) => s.selectedItemId);
@@ -266,7 +267,7 @@ export function ChatPanel() {
                   </>
                 ) : (
                   <>
-                    <div className="mb-2 flex items-center justify-between">
+                    <div className="mb-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <AssistantAvatar size={20} />
                         <span className="text-2xs font-semibold text-foreground/90">{t("chat.assistant_lynse")}</span>
@@ -274,17 +275,27 @@ export function ChatPanel() {
                           {t("chat.assistant_badge")}
                         </span>
                       </div>
-                      {msg.content && !msg.error && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyMessage(msg.id, msg.content)}
-                          className="rounded p-1 text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors"
-                          title={copiedMessageId === msg.id ? t("chat.copied") : t("chat.copy")}
-                          aria-label={copiedMessageId === msg.id ? t("chat.copied") : t("chat.copy")}
-                        >
-                          {copiedMessageId === msg.id ? <Check className="size-3 text-success" /> : <Copy className="size-3" />}
-                        </button>
-                      )}
+                      <div className="flex items-center gap-0.5">
+                        {!messageIsStreaming && msg.traceId && !msg.error && (
+                          <ChatMessageFeedback
+                            messageId={msg.id}
+                            traceId={msg.traceId}
+                            feedback={msg.feedback}
+                            compact
+                          />
+                        )}
+                        {msg.content && !msg.error && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyMessage(msg.id, msg.content)}
+                            className="inline-flex size-5 items-center justify-center rounded text-muted-foreground/60 hover:bg-muted hover:text-foreground transition-colors"
+                            title={copiedMessageId === msg.id ? t("chat.copied") : t("chat.copy")}
+                            aria-label={copiedMessageId === msg.id ? t("chat.copied") : t("chat.copy")}
+                          >
+                            {copiedMessageId === msg.id ? <Check className="size-3 text-success" /> : <Copy className="size-3" />}
+                          </button>
+                        )}
+                      </div>
                     </div>
                     {msg.content || msg.error ? (
                       <ChatReplyBody message={msg} isStreaming={messageIsStreaming} className="chat-reply-content" />

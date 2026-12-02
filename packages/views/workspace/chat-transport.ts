@@ -196,6 +196,9 @@ interface ChatPollTaskResponse {
   suggestions?: unknown;
   follow_ups?: unknown;
   followUps?: unknown;
+  /** Langfuse trace id for the turn; accepts the lynclaw snake_case alias. */
+  trace_id?: string;
+  traceId?: string;
   error?: string | null;
 }
 
@@ -1075,6 +1078,7 @@ export class PollChatTransport implements ChatTransport {
       ),
       connectionRequests: connectionRequests(data.connection_requests),
       suggestions: pollSuggestions(data),
+      traceId: data.traceId ?? data.trace_id,
     });
     const confirm = normalizePollConfirmation(data.confirmation);
     if (confirm) onEvent({ type: "confirm", confirm });
@@ -1207,6 +1211,7 @@ export function parseChatStreamData(payload: string): ChatStreamEvent[] {
           suggestions: suggestions
             ?.map((s) => (typeof s === "string" ? s.trim() : ""))
             .filter((s) => s.length > 0),
+          traceId: str(p.traceId, p.trace_id, p.langfuse_trace_id) ?? undefined,
         },
       ];
       const confirm = normalizePollConfirmation(p.confirmation);

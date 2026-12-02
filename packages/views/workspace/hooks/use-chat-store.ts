@@ -13,6 +13,7 @@ import type {
   ChatConversation,
   ChatAttachment,
   ChatToolUse,
+  ChatMessageFeedback,
 } from "../types";
 import {
   StreamChatTransport,
@@ -292,6 +293,8 @@ interface ChatStoreState {
   ) => void;
   answerConfirm: (messageId: string, value: string, expectedFileId?: string | null) => void;
   dismissConfirm: (messageId: string) => void;
+  /** Persist a thumbs up/down (or clear it) on one assistant reply. */
+  setMessageFeedback: (messageId: string, feedback: ChatMessageFeedback | undefined) => void;
   stopStreaming: () => void;
   clearMessages: (opts?: { assistant?: ChatAssistant }) => void;
   openFileChat: (fileId: string | null) => void;
@@ -513,6 +516,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           humanSupportLink: evt.humanSupportLink,
           connectionRequests: evt.connectionRequests ?? m.connectionRequests,
           followUps: evt.suggestions?.length ? evt.suggestions : undefined,
+          traceId: evt.traceId ?? m.traceId,
           // Poll delivers the whole answer at once — let the UI play its
           // two-phase reveal (text first, attachments/cards after).
           revealedAt: Date.now(),
@@ -1151,6 +1155,20 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
       setMessages((prev) => prev.map((m) => m.id === messageId && m.confirm
         ? { ...m, confirm: { ...m.confirm, resolvedChoice: null } } : m));
       set({ pendingConfirm: null });
+    },
+
+    setMessageFeedback: (messageId, feedback) => {
+      const update = (m: ChatMessage) => m.id === messageId ? { ...m, feedback } : m;
+      // The active conversation is mirrored in both buffers; update both so a
+      // conversation switch keeps the same rating. Do not touch updatedAt: a
+      // rating must not reorder the chat history.
+      set((s) => ({
+        messages: s.messages.map(update),
+        conversations: s.conversations.map((c) => ({
+          ...c,
+          messages: c.messages.map(update),
+        })),
+      }));
     },
 
     stopStreaming: () => {

@@ -8,6 +8,8 @@ export type { FeedlogTransport, FeedlogTransportRequest, FeedlogBoard, FeedlogPo
 export { parseWithFallback } from "./schema";
 export { getContextIdentity, listContextInbox, getContextInboxItem, actOnContextInbox, syncContextMeetings, downloadContextReview, isContextExportPath, getContextPreferences, setContextPreferences, deviceTimeZone, safeLynclawTimezone, GLOBAL_CONTEXT_SCOPE } from "./context";
 export type { ContextInboxItem, ContextInboxResponse, ContextInboxDisabledResponse, ContextInboxResult, ContextInboxAction, ContextScope, ContextPreferences, ContextPreferencesChange } from "./context";
+export { submitChatScore, deleteChatScore } from "./chat-feedback";
+export type { ChatScoreFeedbackInput, ChatScoreFeedbackResult } from "./chat-feedback";
 export { summarizeTranscript, SUMMARY_HTML_STYLES, MAX_SUMMARY_TEXT_MARKS, MAX_SUMMARY_IMAGE_MARKS } from "./summarize";
 export type { SummarizeTranscriptInput, SummarizeTranscriptResult, SummaryHtmlStyle, SummaryTextMark, SummaryImageMark } from "./summarize";
 export { generateChapters } from "./chapters";

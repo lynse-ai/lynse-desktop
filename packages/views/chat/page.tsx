@@ -68,6 +68,7 @@ import { ChatConnectionCards } from "./chat-connection-cards";
 import { ThinkingBlock, ToolActivity } from "./chat-reasoning";
 import { FollowUpChips } from "./chat-follow-ups";
 import { ChatSources } from "./chat-sources";
+import { ChatMessageFeedback } from "./chat-message-feedback";
 import {
   mergeContextFileIds,
   type AttachmentDraft,
@@ -1276,31 +1277,36 @@ function AssistantMessage({
     }
   }, [todoCandidates, todoConvertBusy, todoConverted, t]);
 
-  // Per-message actions (insert into note, convert to todos, copy).
+  const hasFeedbackAction = !isStreaming && !!message.traceId && !message.error;
+  const hasMessageActions = (!!message.content && !message.error) || hasFeedbackAction;
+
+  // Per-message actions (copy, insert into note, feedback, convert to todos).
   const messageActions = (
     <div className="flex flex-wrap items-center gap-1">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-7 px-2.5 gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/70 rounded-lg transition-colors"
-        onClick={onCopy}
-        title={copied ? t("chat.copied") : t("chat.copy")}
-        aria-label={copied ? t("chat.copied") : t("chat.copy")}
-      >
-        {copied ? (
-          <>
-            <Check className="size-3.5 text-success" />
-            <span className="text-success font-medium text-2xs">{t("chat.copied")}</span>
-          </>
-        ) : (
-          <>
-            <Copy className="size-3.5" />
-            <span className="text-2xs">{t("chat.copy")}</span>
-          </>
-        )}
-      </Button>
+      {message.content && !message.error && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2.5 gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/70 rounded-lg transition-colors"
+          onClick={onCopy}
+          title={copied ? t("chat.copied") : t("chat.copy")}
+          aria-label={copied ? t("chat.copied") : t("chat.copy")}
+        >
+          {copied ? (
+            <>
+              <Check className="size-3.5 text-success" />
+              <span className="text-success font-medium text-2xs">{t("chat.copied")}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="size-3.5" />
+              <span className="text-2xs">{t("chat.copy")}</span>
+            </>
+          )}
+        </Button>
+      )}
 
-      {insertTarget && onInsertToNote && (
+      {message.content && !message.error && insertTarget && onInsertToNote && (
         <Button
           variant="ghost"
           size="sm"
@@ -1331,6 +1337,14 @@ function AssistantMessage({
             </>
           )}
         </Button>
+      )}
+
+      {!isStreaming && message.traceId && (
+        <ChatMessageFeedback
+          messageId={message.id}
+          traceId={message.traceId}
+          feedback={message.feedback}
+        />
       )}
 
       {!isStreaming && todoCandidates.length > 0 && (
@@ -1449,10 +1463,10 @@ function AssistantMessage({
 
       <ChatHumanSupportCard link={message.humanSupportLink} revealed={revealed} />
 
-      {/* Turn Action Toolbar: Copy, Insert to note, Convert to todo, Sources */}
-      {(message.content && !message.error) || message.sources?.length ? (
+      {/* Turn Action Toolbar: Copy, Insert to note, Feedback, Convert to todo, Sources */}
+      {hasMessageActions || message.sources?.length ? (
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          {message.content && !message.error && messageActions}
+          {hasMessageActions && messageActions}
           {!!message.sources?.length && (
             <ChatSources
               sources={message.sources}

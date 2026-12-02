@@ -22,6 +22,9 @@ let auth: ReturnType<typeof createAuthStore>;
 let requests: string[];
 let queryClient: QueryClient;
 let expectedWrite: boolean;
+const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
+const nativeSetTimeout = globalThis.setTimeout;
+const nativeClearTimeout = globalThis.clearTimeout;
 
 function renderEntry(codeLength: 6 | 8 = 6) {
   return render(
@@ -52,6 +55,22 @@ beforeEach(() => {
   auth = createAuthStore({ api: apiClient, storage: window.localStorage });
   auth.setState({ isLoading: false });
   registerAuthStore(auth);
+  // input-otp schedules 0/10/50ms selection-sync timeouts without clearing them
+  // on unmount, which can fire after jsdom teardown and throw ReferenceError.
+  vi.stubGlobal("setTimeout", ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+    const id = nativeSetTimeout((...cbArgs: unknown[]) => {
+      pendingTimers.delete(id);
+      if (typeof handler === "function") {
+        handler(...cbArgs);
+      }
+    }, timeout, ...args);
+    pendingTimers.add(id);
+    return id;
+  }) as typeof setTimeout);
+  vi.stubGlobal("clearTimeout", ((id?: ReturnType<typeof setTimeout>) => {
+    if (id !== undefined) pendingTimers.delete(id);
+    return nativeClearTimeout(id);
+  }) as typeof clearTimeout);
   vi.stubGlobal("ResizeObserver", class {
     observe() {}
     disconnect() {}
@@ -86,6 +105,10 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   queryClient.clear();
+  for (const id of pendingTimers) {
+    nativeClearTimeout(id);
+  }
+  pendingTimers.clear();
   vi.unstubAllGlobals();
   window.sessionStorage.clear();
 });

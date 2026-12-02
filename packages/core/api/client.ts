@@ -95,13 +95,17 @@ export function parseErrorBody(body: string): { message?: string; data?: unknown
     }
   }
   if (typeof record.error === "string" && record.error.trim()) return { message: record.error };
+  if (record.error && typeof record.error === "object" && !Array.isArray(record.error)) {
+    const nested = (record.error as { message?: unknown }).message;
+    if (typeof nested === "string" && nested.trim()) return { message: nested };
+  }
   if (typeof record.msg === "string" && record.msg) return { message: record.msg, data: record.data };
   if (typeof record.message === "string" && record.message) return { message: record.message, data: record.data };
   return {};
 }
 
 /** Lynclaw routes bound to the login token's gateway via `/api/session/backend`. */
-const AGENT_SESSION_PATH = /^\/api\/(?:chat|summarize|chapters|notes|attachments)(?:[/?]|$)/;
+const AGENT_SESSION_PATH = /^\/api\/(?:chat|summarize|chapters|notes|attachments|feedback)(?:[/?]|$)/;
 
 /** Generic transport phrases that say nothing a user can act on. */
 const GENERIC_ERROR_TEXT = new Set(["unauthorized", "forbidden", "bad request", "not found", "method not allowed"]);

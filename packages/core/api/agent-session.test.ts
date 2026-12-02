@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18next from "i18next";
-import { ApiClient, setApiTransportMode } from "./client";
+import { ApiClient, parseErrorBody, setApiTransportMode } from "./client";
 import { createAuthStore } from "../auth";
 import { CLOUDBASE_AGENT_URL } from "../config";
 
@@ -297,6 +297,7 @@ describe("CloudBase login binding", () => {
     "/api/chapters/generate",
     "/api/notes",
     "/api/attachments/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/download-url",
+    "/api/feedback/chat-score",
   ])("waits for session binding before calling %s on the agent origin", async (path) => {
     let finish!: (response: Response) => void;
     fetchMock.mockImplementation((url: string) => url.endsWith("/api/session/backend")
@@ -312,5 +313,11 @@ describe("CloudBase login binding", () => {
       `${CLOUDBASE_AGENT_URL}/api/session/backend`,
       `${CLOUDBASE_AGENT_URL}${path}`,
     ]);
+  });
+
+  it("extracts nested error.message from Lynclaw feedback error payloads", () => {
+    expect(
+      parseErrorBody(JSON.stringify({ error: { code: "trace_not_found", message: "对话记录不存在" } })),
+    ).toEqual({ message: "对话记录不存在" });
   });
 });

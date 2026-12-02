@@ -19,8 +19,13 @@ export interface ChatScoreFeedbackResult {
   scoreId: string;
 }
 
-function feedbackBaseUrl(): string | undefined {
-  return api().getAgentBaseUrl() ?? undefined;
+function feedbackRequestOptions() {
+  const client = api();
+  return {
+    baseUrl: client.getAgentBaseUrl() ?? client.getBaseUrl(),
+    authScope: "assistant" as const,
+    tokenOnly: true,
+  };
 }
 
 export function submitChatScore(
@@ -29,13 +34,14 @@ export function submitChatScore(
   return api().post<ChatScoreFeedbackResult>(
     "/api/feedback/chat-score",
     input,
-    { baseUrl: feedbackBaseUrl() },
+    feedbackRequestOptions(),
   );
 }
 
 export function deleteChatScore(scoreId: string): Promise<void> {
   const query = new URLSearchParams({ scoreId }).toString();
-  return api().delete<void>(`/api/feedback/chat-score?${query}`, {
-    baseUrl: feedbackBaseUrl(),
-  });
+  return api().delete<void>(
+    `/api/feedback/chat-score?${query}`,
+    feedbackRequestOptions(),
+  );
 }

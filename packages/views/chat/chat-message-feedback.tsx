@@ -33,21 +33,27 @@ export function ChatMessageFeedback({
 }: ChatMessageFeedbackProps) {
   const { t } = useTranslation();
   const setMessageFeedback = useChatStore((s) => s.setMessageFeedback);
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"like" | "dislike" | null>(null);
   const [commentOpen, setCommentOpen] = useState(false);
   const [comment, setComment] = useState("");
 
   if (!traceId) return null;
 
+  const busy = pendingAction !== null;
   const liked = feedback?.value === 1;
   const disliked = feedback?.value === 0;
-  const triggerClass = compact
-    ? "rounded p-1 transition-colors hover:bg-muted disabled:opacity-50"
-    : "h-7 px-2.5 gap-1.5 rounded-lg text-xs text-muted-foreground transition-colors hover:text-foreground hover:bg-muted/70 disabled:opacity-50";
+  const iconClass = compact ? "size-3" : "size-3.5";
+  const baseTriggerClass = compact
+    ? "inline-flex size-5 items-center justify-center rounded transition-colors disabled:opacity-50"
+    : "inline-flex size-7 items-center justify-center rounded-lg transition-colors disabled:opacity-50";
+  const idleToneClass = compact
+    ? "text-muted-foreground/60 hover:text-foreground hover:bg-muted"
+    : "text-muted-foreground hover:text-foreground hover:bg-muted/70";
+  const activeToneClass = "text-primary bg-primary/10 hover:text-primary hover:bg-primary/15";
 
   const rate = async (value: 1 | 0, text?: string) => {
     if (busy) return;
-    setBusy(true);
+    setPendingAction(value === 1 ? "like" : "dislike");
     const trimmed = text?.trim() || undefined;
     try {
       const result = await submitChatScore({
@@ -67,13 +73,17 @@ export function ChatMessageFeedback({
       console.error("[Chat] feedback score failed:", error);
       toast.error(t("chat.feedback_failed"));
     } finally {
-      setBusy(false);
+      setPendingAction(null);
     }
   };
 
-  const clear = async () => {
-    if (busy || !feedback?.scoreId) return;
-    setBusy(true);
+  const clear = async (action: "like" | "dislike") => {
+    if (busy) return;
+    if (!feedback?.scoreId) {
+      setMessageFeedback(messageId, undefined);
+      return;
+    }
+    setPendingAction(action);
     try {
       await deleteChatScore(feedback.scoreId);
       setMessageFeedback(messageId, undefined);
@@ -81,41 +91,43 @@ export function ChatMessageFeedback({
       console.error("[Chat] feedback score removal failed:", error);
       toast.error(t("chat.feedback_failed"));
     } finally {
-      setBusy(false);
+      setPendingAction(null);
     }
   };
 
   return (
-    <div className="flex items-center gap-0.5">
+    <div className="inline-flex items-center gap-0.5">
       <button
         type="button"
         disabled={busy}
-        onClick={() => (liked ? void clear() : void rate(1))}
-        className={`${triggerClass} ${liked ? "text-primary bg-primary/10" : ""}`}
+        onClick={() => (liked ? void clear("like") : void rate(1))}
+        className={`${baseTriggerClass} ${liked ? activeToneClass : idleToneClass}`}
         title={liked ? t("chat.feedback_remove") : t("chat.feedback_like")}
         aria-label={liked ? t("chat.feedback_remove") : t("chat.feedback_like")}
         aria-pressed={liked}
       >
-        {busy && !commentOpen ? (
-          <Loader2 className="size-3.5 animate-spin" />
+        {pendingAction === "like" ? (
+          <Loader2 className={`${iconClass} animate-spin`} />
         ) : (
-          <ThumbsUp className={`${compact ? "size-3" : "size-3.5"} ${liked ? "fill-current" : ""}`} />
+          <ThumbsUp className={`${iconClass} ${liked ? "fill-current" : ""}`} />
         )}
-        {!compact && <span className="text-2xs">{t("chat.feedback_like")}</span>}
       </button>
 
       {disliked ? (
         <button
           type="button"
           disabled={busy}
-          onClick={() => void clear()}
-          className={`${triggerClass} text-primary bg-primary/10`}
+          onClick={() => void clear("dislike")}
+          className={`${baseTriggerClass} ${activeToneClass}`}
           title={t("chat.feedback_remove")}
           aria-label={t("chat.feedback_remove")}
           aria-pressed
         >
-          <ThumbsDown className={`${compact ? "size-3" : "size-3.5"} fill-current`} />
-          {!compact && <span className="text-2xs">{t("chat.feedback_dislike")}</span>}
+          {pendingAction === "dislike" ? (
+            <Loader2 className={`${iconClass} animate-spin`} />
+          ) : (
+            <ThumbsDown className={`${iconClass} fill-current`} />
+          )}
         </button>
       ) : (
         <Popover
@@ -128,13 +140,12 @@ export function ChatMessageFeedback({
         >
           <PopoverTrigger
             disabled={busy}
-            className={`${triggerClass} ${disliked ? "text-primary bg-primary/10" : ""}`}
+            className={`${baseTriggerClass} ${idleToneClass}`}
             title={t("chat.feedback_dislike")}
             aria-label={t("chat.feedback_dislike")}
-            aria-pressed={disliked}
+            aria-pressed={false}
           >
-            <ThumbsDown className={compact ? "size-3" : "size-3.5"} />
-            {!compact && <span className="text-2xs">{t("chat.feedback_dislike")}</span>}
+            <ThumbsDown className={iconClass} />
           </PopoverTrigger>
           <PopoverContent
             side="bottom"
@@ -167,7 +178,7 @@ export function ChatMessageFeedback({
                 disabled={busy}
                 onClick={() => void rate(0, comment)}
               >
-                {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {pendingAction === "dislike" ? <Loader2 className="size-3.5 animate-spin" /> : null}
                 {t("chat.feedback_submit")}
               </Button>
             </div>

@@ -101,6 +101,11 @@ vi.mock("../workspace/hooks/use-files", () => ({
 vi.mock("../workspace/hooks/use-folders", () => ({
   useFolders: () => ({ data: [] }),
 }));
+// The benchmark boots no QueryClient: server quick prompts stay off and the
+// page renders its built-in chips.
+vi.mock("../workspace/hooks/use-chat-recommendations", () => ({
+  useChatRecommendations: () => null,
+}));
 // ChatPage reads the user id through the auth store; the benchmark never
 // boots the real one (initCore does that in the app), so stub the hook.
 vi.mock("@lynse/core/auth", async (importOriginal) => {

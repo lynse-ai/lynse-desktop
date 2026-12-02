@@ -200,7 +200,12 @@ describe("ChatAttachments", () => {
     vi.unstubAllGlobals();
   });
 
-  it("downloads HTML reports instead of previewing the signed url inline", () => {
+  it("downloads HTML reports instead of previewing the signed url inline", async () => {
+    // Body unreachable (CORS/expired): the card keeps the server's generic
+    // name and stays a plain download — no preview affordance without the
+    // desktop bridge.
+    const fetchMock = vi.fn().mockRejectedValue(new Error("cors"));
+    vi.stubGlobal("fetch", fetchMock);
     const { container } = render(
       <ChatAttachments
         attachments={[
@@ -220,6 +225,105 @@ describe("ChatAttachments", () => {
     expect(container.querySelector("iframe")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByRole("button", { name: /meeting-report\.html/ })).toBeTruthy();
+    expect(screen.queryByTitle("chat.html_preview")).toBeNull();
+    // Let the failed title fetch settle so no fetch leaks past the stub.
+    await waitFor(() => expect(refreshMock).toHaveBeenCalled());
+    vi.unstubAllGlobals();
+  });
+
+  it("names html reports by their document title and downloads from the in-memory body", async () => {
+    const body = "<html><head><title>10-20 产品运营周会：录音卡规划</title></head><body></body></html>";
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => body,
+      blob: async () => new Blob([body], { type: "text/html" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("URL", Object.assign(URL, {
+      createObjectURL: vi.fn(() => "blob:mock-body"),
+      revokeObjectURL: vi.fn(),
+    }));
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(
+      <ChatAttachments
+        attachments={[
+          {
+            name: "summary.html",
+            type: "html",
+            url: "https://bucket.example.com/summary.html",
+            downloadUrl: "https://bucket.example.com/summary.html",
+          },
+        ]}
+      />,
+    );
+
+    // The generic server name is replaced by the document's own <title>.
+    expect(await screen.findByRole("button", { name: /10-20 产品运营周会：录音卡规划\.html/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /summary\.html/ })).toBeNull();
+
+    // Tapping the card (no preview bridge → download action) saves the file
+    // from memory; nothing in the DOM points at the object host.
+    const clicked: HTMLAnchorElement[] = [];
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        clicked.push(this);
+      });
+    fireEvent.click(screen.getByRole("button", { name: /10-20 产品运营周会：录音卡规划\.html/ }));
+    await waitFor(() => expect(clicked.length).toBeGreaterThan(0));
+    expect(clicked[0]?.getAttribute("download")).toBe("10-20 产品运营周会：录音卡规划.html");
+    expect(document.querySelector("[href*='bucket.example.com']")).toBeNull();
+    clickSpy.mockRestore();
+    open.mockRestore();
+    Reflect.deleteProperty(URL, "createObjectURL");
+    Reflect.deleteProperty(URL, "revokeObjectURL");
+    vi.unstubAllGlobals();
+  });
+
+  it("hands the report body to the desktop preview window instead of downloading", async () => {
+    const body = "<html><head><title>周报:录音卡规划</title></head><body></body></html>";
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => body,
+      blob: async () => new Blob([body], { type: "text/html" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const openPreview = vi.fn().mockResolvedValue(undefined);
+    (window as Window & { desktopAPI?: unknown }).desktopAPI = {
+      htmlPreview: { open: openPreview },
+    };
+    render(
+      <ChatAttachments
+        attachments={[
+          {
+            name: "summary.html",
+            type: "html",
+            url: "https://bucket.example.com/summary.html",
+            downloadUrl: "https://bucket.example.com/summary.html",
+          },
+        ]}
+      />,
+    );
+
+    // Title renamed (the ":" sanitized away) once the body arrives, and the
+    // preview affordance appears next to the download button — the card
+    // body and the eye button share the preview tooltip.
+    expect(await screen.findByRole("button", { name: /周报 录音卡规划\.html/ })).toBeTruthy();
+    const previewButtons = screen.getAllByTitle("chat.html_preview");
+    expect(previewButtons.length).toBe(2);
+    const eyeButton = previewButtons[previewButtons.length - 1];
+    if (!eyeButton) throw new Error("preview eye button missing");
+
+    // Card tap opens the sandboxed preview window with the sanitized title
+    // and the raw body — the signed URL stays behind.
+    fireEvent.click(screen.getByRole("button", { name: /周报 录音卡规划\.html/ }));
+    await waitFor(() =>
+      expect(openPreview).toHaveBeenCalledWith("周报 录音卡规划", body),
+    );
+
+    fireEvent.click(eyeButton);
+    await waitFor(() => expect(openPreview).toHaveBeenCalledTimes(2));
+    vi.unstubAllGlobals();
   });
 
   it("names markdown attachments by their first heading and downloads instead of previewing", async () => {

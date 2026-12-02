@@ -1,4 +1,4 @@
-export { ApiClient, ApiError, api, parseErrorBody, setApiInstance } from "./client";
+export { ApiClient, ApiError, api, parseErrorBody, setApiInstance, currentAcceptLanguageTag } from "./client";
 export { getUsageSummary } from "./usage";
 export type { UsageSummary } from "./usage";
 export { normalizeConnectionRequest, getConnectorRequest, resumeConnectorRequest, cancelConnectorRequest } from "./connectors";
@@ -28,4 +28,11 @@ export type {
 } from "./notes";
 export { listHotwords, addHotword, updateHotword, deleteHotword } from "./hotwords";
 export type { HotwordVO, AddHotwordInput, UpdateHotwordInput } from "./hotwords";
+export {
+  listChatRecommendations,
+  normalizeChatRecommendations,
+  RECOMMENDATION_TITLE_LIMIT,
+  RECOMMENDATION_CONTENT_LIMIT,
+} from "./chat-recommendations";
+export type { ChatRecommendationVO } from "./chat-recommendations";
 

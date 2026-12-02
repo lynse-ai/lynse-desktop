@@ -21,6 +21,7 @@
     "./meetings": "./meetings/index.ts",
     "./knowledge-base": "./knowledge-base/index.ts",
     "./chat": "./chat/index.ts",
+    "./chat/html-preview-window": "./chat/html-preview-window.tsx",
     "./settings": "./settings/index.ts",
     "./settings/webdav-sync": "./settings/webdav-sync.ts",
     "./settings/app-theme": "./settings/app-theme.ts",

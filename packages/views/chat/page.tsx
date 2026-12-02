@@ -24,6 +24,7 @@ import {
   Plus,
   RefreshCw,
   ScrollText,
+  Search,
   Sparkles,
   Square,
   WorkBuddy,
@@ -45,7 +46,13 @@ import {
 import { openExternalUrl, getDesktopAppApi } from "../app-update";
 import { useNavigation } from "../navigation";
 import { useChat } from "../workspace/hooks/use-chat";
-import { extractSkillMarker, stripSkillMarker, type SkillMarker } from "../workspace/chat-skill-ref";
+import { useChatRecommendations } from "../workspace/hooks/use-chat-recommendations";
+import {
+  extractSkillMarker,
+  resolveChipSkillMarker,
+  stripSkillMarker,
+  type PendingChipBadge,
+} from "../workspace/chat-skill-ref";
 import { ChatModelPicker } from "../workspace/model-picker";
 import { isBetaFeaturesUnlocked } from "../feature-flags";
 import { useInsertConclusion, useNotes, fetchFileDetail } from "../workspace/hooks/use-files";
@@ -100,7 +107,7 @@ export function ChatPage() {
   // chip drops only the prompt body and the marker waits here until the send
   // re-attaches it, so the backend agent still receives the skill reference.
   // The chip above the composer shows the marker's label while it is pending.
-  const [pendingSkillMarker, setPendingSkillMarker] = useState<SkillMarker | null>(null);
+  const [pendingChipBadge, setPendingChipBadge] = useState<PendingChipBadge | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const [insertingMessageId, setInsertingMessageId] = useState<string | null>(null);
   const [insertedMessageId, setInsertedMessageId] = useState<string | null>(null);
@@ -270,8 +277,27 @@ export function ChatPage() {
   // executes, held out of the composer and re-attached at send. The
   // first/third/fifth entries are the cards that used to sit
   // in the middle of the empty state — moved down here.
+  //
+  // Backend-configured "conversation recommendations" replace the built-ins
+  // wholesale whenever the API yields entries; logged out, failures and an
+  // intentionally empty config all fall back to the built-ins below. Ops-
+  // authored content rides the same pipeline verbatim (plan A): a leading
+  // `[Label](skill://slug)` marker makes it a skill chip, otherwise it is a
+  // plain prompt.
+  const recommendations = useChatRecommendations();
+  const serverPrompts: QuickPrompt[] | null = recommendations
+    ? recommendations.map((vo) => ({
+        key: `rec-${vo.slotNo}`,
+        icon: promptIcon(vo.title, vo.content),
+        label: vo.title,
+        prompt: vo.content,
+        // Title-only chip with the accent look; the full promptContent still
+        // lands in the composer on click.
+        accent: true,
+      }))
+    : null;
   const quickPrompts = (
-    [
+    serverPrompts ?? [
       { key: "chat.suggestion_summary", icon: Sparkles, label: t("chat.suggestion_summary"), prompt: t("chat.prompt_summary") },
       { key: "chat.quick_minutes", icon: FileText, label: t("chat.quick_minutes"), prompt: t("chat.prompt_minutes") },
       { key: "chat.quick_visual_summary", icon: Image, label: t("chat.quick_visual_summary"), prompt: t("chat.prompt_visual_summary") },
@@ -279,6 +305,7 @@ export function ChatPage() {
       { key: "chat.suggestion_actions", icon: ListChecks, label: t("chat.suggestion_actions"), prompt: t("chat.prompt_actions") },
       { key: "chat.quick_todos", icon: ListOrdered, label: t("chat.quick_todos"), prompt: t("chat.prompt_todos") },
       { key: "chat.suggestion_notes", icon: BookOpen, label: t("chat.suggestion_notes"), prompt: t("chat.prompt_notes") },
+      { key: "chat.quick_organize", icon: Layers, label: t("chat.quick_organize"), prompt: t("chat.prompt_organize") },
       { key: "chat.quick_plan", icon: CalendarDays, label: t("chat.quick_plan"), prompt: t("chat.prompt_plan") },
       { key: "chat.quick_translate", icon: Globe, label: t("chat.quick_translate"), prompt: t("chat.prompt_translate") },
       { key: "chat.quick_rewrite", icon: Pencil, label: t("chat.quick_rewrite"), prompt: t("chat.prompt_rewrite") },
@@ -510,7 +537,7 @@ export function ChatPage() {
       if (wbAuth !== "ok" || wbAuthorizing || isLegacyWorkBuddy) return;
       sendMessage(trimmedContent);
       setInput("");
-      setPendingSkillMarker(null);
+      setPendingChipBadge(null);
       return;
     }
     // Wait for in-flight uploads — sending without their fileIds would lose
@@ -528,11 +555,12 @@ export function ChatPage() {
     const attachmentMeta = attachmentDrafts
       .filter((d) => d.status !== "error")
       .map((d) => ({ id: d.fileId, name: d.name, type: d.kind }));
-    // The composer only ever held the prompt body; the skill marker rides
-    // along here so the outgoing message still carries the skill reference.
+    // The composer only ever held the prompt body; a skill badge's marker
+    // rides along here so the outgoing message still carries the skill
+    // reference. Plain-chip badges carry no marker — nothing extra is sent.
     const body = trimmedContent || imageCopy().prompt;
-    const outgoing = pendingSkillMarker
-      ? `${pendingSkillMarker.marker} ${body}`
+    const outgoing = pendingChipBadge?.marker
+      ? `${pendingChipBadge.marker} ${body}`
       : body;
     if (fileIds.length > 0 || attachmentMeta.length > 0 || images.drafts.length > 0) {
       sendMessage(
@@ -546,7 +574,7 @@ export function ChatPage() {
       sendMessage(outgoing);
     }
     setInput("");
-    setPendingSkillMarker(null);
+    setPendingChipBadge(null);
     setMentions([]);
     resetMentionState();
     clearAttachmentDrafts();
@@ -556,7 +584,7 @@ export function ChatPage() {
   const handleNewChat = () => {
     clearMessages();
     setInput("");
-    setPendingSkillMarker(null);
+    setPendingChipBadge(null);
     setMentions([]);
     resetMentionState();
     clearAttachmentDrafts();
@@ -879,10 +907,20 @@ export function ChatPage() {
           {!isWorkBuddy && (
             <QuickPromptStrip
               prompts={quickPrompts}
-              onSelect={(prompt) => {
-                const marker = extractSkillMarker(prompt);
-                setPendingSkillMarker(marker);
-                const body = marker?.body ?? prompt;
+              onSelect={(chip) => {
+                const resolved = resolveChipSkillMarker(chip.label, chip.prompt);
+                const body = resolved?.body ?? chip.prompt;
+                // Skill-backed chips (explicit `skill://` markers or inferred
+                // built-in skills on server recommendations) park their
+                // canonical `[Label](skill://slug)` shortcut to re-attach on
+                // send; plain server chips park only their title with no marker.
+                setPendingChipBadge(
+                  resolved
+                    ? { label: resolved.label, marker: resolved.marker }
+                    : chip.accent
+                      ? { label: chip.label, marker: null }
+                      : null,
+                );
                 setInput(body);
                 requestAnimationFrame(() => {
                   textareaRef.current?.focus();
@@ -908,8 +946,8 @@ export function ChatPage() {
               <MentionChips
                 mentions={activeChips}
                 onRemove={removeMention}
-                skill={pendingSkillMarker ? { label: pendingSkillMarker.label } : undefined}
-                onRemoveSkill={() => setPendingSkillMarker(null)}
+                skill={pendingChipBadge ? { label: pendingChipBadge.label } : undefined}
+                onRemoveSkill={() => setPendingChipBadge(null)}
               />
             )}
             {!isWorkBuddy && <ChatImageTray images={images} />}
@@ -921,7 +959,7 @@ export function ChatPage() {
                 const value = event.target.value;
                 setInput(value);
                 // Wiping the draft drops the pending skill marker with it.
-                if (!value.trim()) setPendingSkillMarker(null);
+                if (!value.trim()) setPendingChipBadge(null);
                 syncMentionDetection(value, event.target.selectionStart ?? value.length);
               }}
               onSelect={(event) => {
@@ -1044,8 +1082,36 @@ interface QuickPrompt {
   label: string;
   /** Full text source for the chip; skill prompts carry a `skill://` marker that is stripped before the composer shows it and re-attached on send. */
   prompt: string;
+  /** Server recommendation chip: renders an accent icon (the title stays plain; the full prompt still lands in the composer on click). */
+  accent?: boolean;
   /** Marker label + body for skill chips: rendered as accent skill name + instruction preview. */
   skill?: { label: string; body: string };
+}
+
+/**
+ * Ops-configured recommendation chips arrive as bare text, so the icon is
+ * derived from the chip's own words instead of one strip-wide sparkle.
+ * Ordered most-specific first — "图文总结" also says 总结 and "HTML 报告"
+ * also says 报告, so those must win before the generic document match;
+ * keywords cover both zh and en authoring. Unmatched chips keep Sparkles.
+ */
+const PROMPT_ICON_RULES: Array<[RegExp, ComponentType<{ className?: string }>]> = [
+  [/图文|卡片|海报|infographic|visual/i, Image],
+  [/html|网页|页面/i, ScrollText],
+  [/周报|日报|纪要|总结|摘要|summary|minutes|report|recap/i, FileText],
+  [/翻译|translate/i, Globe],
+  [/重写|改写|润色|rewrite|polish/i, Pencil],
+  [/行动|待办|todo|action/i, ListChecks],
+  [/日程|计划|安排|schedule|calendar|plan/i, CalendarDays],
+  [/笔记|notes?\b/i, BookOpen],
+  [/分组|整理|梳理|归类|分类|organize|group/i, Layers],
+  [/查找|搜索|find|search/i, Search],
+];
+
+/** Pick the chip icon from its own text; falls back to Sparkles. */
+function promptIcon(title: string, content: string): ComponentType<{ className?: string }> {
+  const text = `${title} ${content}`;
+  return PROMPT_ICON_RULES.find(([pattern]) => pattern.test(text))?.[1] ?? Sparkles;
 }
 
 /**
@@ -1063,7 +1129,7 @@ function QuickPromptStrip({
   disabled,
 }: {
   prompts: QuickPrompt[];
-  onSelect: (prompt: string) => void;
+  onSelect: (chip: QuickPrompt) => void;
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
@@ -1134,7 +1200,7 @@ function QuickPromptStrip({
           <button
             key={prompt.key}
             type="button"
-            onClick={() => onSelect(prompt.prompt)}
+            onClick={() => onSelect(prompt)}
             className="flex shrink-0 items-center gap-1.5 rounded-full bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground transition-all duration-150 hover:bg-muted/80 hover:text-foreground active:scale-[0.98]"
           >
             {prompt.skill ? (
@@ -1152,7 +1218,12 @@ function QuickPromptStrip({
               </>
             ) : (
               <>
-                <prompt.icon className="size-3.5 shrink-0 text-muted-foreground/70" />
+                {/* Server recommendations keep the accent icon (topic-derived)
+                but a plain title — no preview text; the full prompt lands in
+                the composer on click. */}
+                <prompt.icon
+                  className={`size-3.5 shrink-0 ${prompt.accent ? "text-primary" : "text-muted-foreground/70"}`}
+                />
                 <span className="whitespace-nowrap">{prompt.label}</span>
               </>
             )}

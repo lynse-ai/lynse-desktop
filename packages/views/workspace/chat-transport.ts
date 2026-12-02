@@ -10,6 +10,7 @@ import type {
   WorkBuddyCloudSession,
 } from "./types";
 import { api, ApiError, normalizeConnectionRequest, safeLynclawTimezone, type ConnectorConnectionRequest } from "@lynse/core/api";
+import { extractSkillMarker, isBuiltinSkillSlug } from "./chat-skill-ref";
 import type { RequestModelOverride } from "./model-override";
 
 export interface SendChatOptions {
@@ -132,14 +133,25 @@ export const chatPollTiming = {
  * case-insensitively; a longer deadline is only a ceiling, so erring wide is safe. */
 const REPORT_QUERY_TOKENS = ["周报", "月报", "季报", "季度报告", "图文报告"] as const;
 const REPORT_QUERY_PATTERN = /\b(?:reports?|weekly|monthly|quarterly|html)\b|\bvisual\s+(?:summary|report)\b/i;
+const EXTENDED_DEADLINE_SKILLS = new Set([
+  "lynse-report",
+  "lynse-visual-summary",
+  "visualize",
+  "lynse-meeting-organizer",
+]);
 
 /**
- * Poll deadline for one turn: report-style queries get the extended report
+ * Poll deadline for one turn: report-style queries (or explicit long-running
+ * skill directives like reports/visuals/folder-organizer) get the extended
  * deadline, everything else the standard one. Keep the report value above
  * the server's report budget plus headroom (docs: deadline ≥ timeout + 10s).
  */
 export function turnPollDeadlineMs(query?: string | null): number {
   const text = String(query ?? "");
+  const skillSlug = extractSkillMarker(text)?.slug;
+  if (skillSlug && EXTENDED_DEADLINE_SKILLS.has(skillSlug)) {
+    return chatPollTiming.reportDeadlineMs;
+  }
   return REPORT_QUERY_TOKENS.some((token) => text.includes(token)) || REPORT_QUERY_PATTERN.test(text)
     ? chatPollTiming.reportDeadlineMs
     : chatPollTiming.deadlineMs;
@@ -226,6 +238,10 @@ function hydrateDesktopContext(opts: SendChatOptions): Promise<void> | undefined
 function chatTurnBody(opts: SendChatOptions): Record<string, unknown> {
   const { query, sessionId, fileIds, userSpecifiedFile, token, confirmToken, modelOverride } = opts;
   const body: Record<string, unknown> = { query };
+  const skillMarker = extractSkillMarker(query);
+  if (skillMarker && isBuiltinSkillSlug(skillMarker.slug)) {
+    body.skill = skillMarker.slug;
+  }
   // Both fields are omitted when unknown or invalid: the agent rejects
   // unsupported values with 422 and otherwise falls back to the gateway default.
   const language = currentLynclawLanguage();

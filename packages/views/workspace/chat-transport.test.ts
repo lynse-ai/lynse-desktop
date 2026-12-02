@@ -1263,6 +1263,35 @@ describe("transport selection by server", () => {
     expect(events.at(-1)).toMatchObject({ type: "done" });
   });
 
+  it("forwards structured skill field for allowlisted skill:// directives", async () => {
+    const agentBase = "https://lynclaw-api-319577-10-1401959758.sh.run.tcloudbase.com";
+    apiMocks.getAgentBaseUrl.mockReturnValue(agentBase);
+    apiMocks.stream = streamReplaying([{ type: "done", text: "ok" }]);
+
+    const { onEvent } = collector();
+    await new StreamChatTransport().send(
+      sendOptions({
+        query: "[自动分组](skill://lynse-meeting-organizer) 请帮我处理一下",
+        onEvent,
+      }),
+    );
+
+    expect(apiMocks.stream).toHaveBeenCalledWith(
+      "/api/chat/stream",
+      expect.objectContaining({
+        query: "[自动分组](skill://lynse-meeting-organizer) 请帮我处理一下",
+        skill: "lynse-meeting-organizer",
+      }),
+      expect.any(Function),
+      expect.any(Function),
+      expect.any(Function),
+      { baseUrl: agentBase },
+    );
+    expect(turnPollDeadlineMs("[自动分组](skill://lynse-meeting-organizer) 请处理")).toBe(
+      chatPollTiming.reportDeadlineMs,
+    );
+  });
+
   it("StreamChatTransport forwards confirm frames after done", async () => {
     apiMocks.stream = streamReplaying([
       {

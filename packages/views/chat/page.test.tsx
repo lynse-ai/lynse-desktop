@@ -47,6 +47,16 @@ vi.mock("../workspace/hooks/use-chat", () => ({
   useChat: () => chat,
 }));
 
+// Server quick prompts default to off in page tests (no auth store): the
+// built-in chips under test are the fallback the hook yields. Tests that
+// exercise the passthrough flip `recommendationsMock.data` to server data.
+const recommendationsMock = vi.hoisted(() => ({
+  data: null as Array<{ slotNo: number; title: string; content: string }> | null,
+}));
+vi.mock("../workspace/hooks/use-chat-recommendations", () => ({
+  useChatRecommendations: () => recommendationsMock.data,
+}));
+
 vi.mock("../workspace/hooks/use-files", () => ({
   useNotes: () => ({ data: mentionData.notes }),
   uploadFileToOSS: uploadMock.uploadFileToOSS,
@@ -127,6 +137,7 @@ afterEach(() => {
   chat.stopStreaming.mockClear();
   mentionData.notes = [];
   mentionData.folders = [];
+  recommendationsMock.data = null;
   uploadMock.uploadFileToOSS.mockReset();
   insertConclusionMock.mutateAsync.mockReset();
   insertConclusionMock.mutateAsync.mockResolvedValue("conclusion-1");
@@ -261,6 +272,104 @@ describe("ChatPage", () => {
     expect(chat.sendMessage).not.toHaveBeenCalled();
     const input = screen.getByPlaceholderText("chat.page_placeholder");
     expect((input as HTMLTextAreaElement).value).toBe("chat.prompt_summary");
+  });
+
+  it("attaches skill:// shortcuts for skill-backed server chips and leaves plain chips untouched", () => {
+    // Ops-configured recommendations that map to a built-in lynclaw skill
+    // attach a `[Label](skill://slug)` shortcut on send even when the server
+    // payload is bare text; plain prompts (e.g. translate/rewrite) send verbatim.
+    recommendationsMock.data = [
+      { slotNo: 1, title: "帮我生成周报", content: "请把我本周的会议和笔记整理成一份周报" },
+      { slotNo: 2, title: "生成图文总结", content: "[图文总结](skill://lynse-visual-summary) 请生成图文卡片" },
+      { slotNo: 3, title: "帮我整理分组", content: "把尚未归类的会议自动整理分组" },
+      { slotNo: 4, title: "把要点翻译成英文", content: "请把上述内容中的要点翻译成英文" },
+    ];
+    const { container } = render(<ChatPage />);
+
+    // Inferred skill chip: composer shows clean body, badge shows title,
+    // and send attaches `[帮我生成周报](skill://lynse-report)`.
+    fireEvent.click(screen.getByText("帮我生成周报"));
+    expect(chat.sendMessage).not.toHaveBeenCalled();
+    const input = screen.getByPlaceholderText("chat.page_placeholder");
+    expect((input as HTMLTextAreaElement).value).toBe("请把我本周的会议和笔记整理成一份周报");
+    // Badge + chip render the same title (two spans).
+    expect(screen.getAllByText("帮我生成周报")).toHaveLength(2);
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(chat.sendMessage).toHaveBeenCalledWith(
+      "[帮我生成周报](skill://lynse-report) 请把我本周的会议和笔记整理成一份周报",
+    );
+
+    // Folder-organizer server chip attaches `skill://lynse-meeting-organizer`.
+    fireEvent.click(screen.getByText("帮我整理分组"));
+    fireEvent.keyDown(screen.getByPlaceholderText("chat.page_placeholder"), { key: "Enter" });
+    expect(chat.sendMessage).toHaveBeenCalledWith(
+      "[帮我整理分组](skill://lynse-meeting-organizer) 把尚未归类的会议自动整理分组",
+    );
+
+    // Non-skill server chip sends verbatim — no `skill://` marker prefix.
+    fireEvent.click(screen.getByText("把要点翻译成英文"));
+    fireEvent.keyDown(screen.getByPlaceholderText("chat.page_placeholder"), { key: "Enter" });
+    expect(chat.sendMessage).toHaveBeenCalledWith("请把上述内容中的要点翻译成英文");
+
+    // Explicit skill chip renders the marker's label + preview body; query by
+    // the unique body span.
+    fireEvent.click(screen.getByText("请生成图文卡片", { selector: "span" }).closest("button")!);
+    expect((screen.getByPlaceholderText("chat.page_placeholder") as HTMLTextAreaElement).value).toBe(
+      "请生成图文卡片",
+    );
+    expect(screen.getAllByText("图文总结").length).toBeGreaterThanOrEqual(2);
+
+    // Explicit skill-chip send: the marker is re-attached ahead of the body.
+    fireEvent.keyDown(screen.getByPlaceholderText("chat.page_placeholder"), { key: "Enter" });
+    expect(chat.sendMessage).toHaveBeenCalledWith(
+      "[图文总结](skill://lynse-visual-summary) 请生成图文卡片",
+    );
+
+    // Icons: bare server chips derive from their own words (周报 → document);
+    // explicit skill chips keep the fixed Layers glyph.
+    const chipIcon = (label: string) =>
+      screen
+        .getByText(label, { selector: "span" })
+        .closest("button")
+        ?.querySelector("svg")
+        ?.getAttribute("class") ?? "";
+    expect(chipIcon("帮我生成周报")).toContain("lucide-file-text");
+    expect(chipIcon("请生成图文卡片")).toContain("lucide-layers");
+    expect(container.querySelector(".lucide-sparkles")).toBeNull();
+  });
+
+  it("derives each server chip's icon from its own topic", () => {
+    recommendationsMock.data = [
+      { slotNo: 1, title: "生成 HTML 报告", content: "生成一份 HTML 格式的报告" },
+      { slotNo: 2, title: "查找关键节奏行动项", content: "找出所有关键决策和行动项" },
+      { slotNo: 3, title: "帮我整理分组", content: "把知识库内容整理分组" },
+      { slotNo: 4, title: "查日程", content: "看看我下周的安排" },
+      // Legacy shape: content degenerated into a copy of the title — still
+      // accent-styled (the look is uniform), and the composer gets the
+      // content on click either way.
+      { slotNo: 5, title: "纯标题", content: "纯标题" },
+    ];
+    render(<ChatPage />);
+
+    const chipIcon = (label: string) =>
+      screen.getByText(label).closest("button")?.querySelector("svg")?.getAttribute("class") ?? "";
+    // HTML 报告 says 报告 too, but the html keyword wins with ScrollText.
+    expect(chipIcon("生成 HTML 报告")).toContain("lucide-scroll-text");
+    expect(chipIcon("查找关键节奏行动项")).toContain("lucide-list-checks");
+    expect(chipIcon("帮我整理分组")).toContain("lucide-layers");
+    expect(chipIcon("查日程")).toContain("lucide-calendar-days");
+
+    // Server chips are title-only: accent icon (topic-derived) with a plain
+    // title — no prompt preview trails the title.
+    for (const label of ["生成 HTML 报告", "查找关键节奏行动项", "帮我整理分组", "查日程", "纯标题"]) {
+      expect(chipIcon(label)).toContain("text-primary");
+      const title = screen.getByText(label, { selector: "span" });
+      expect(title.className).not.toContain("text-primary");
+      expect(title.closest("button")?.querySelectorAll("span")).toHaveLength(1);
+    }
+    // The full prompts stay behind the click, never rendered on the chip.
+    expect(screen.queryByText("生成一份 HTML 格式的报告")).toBeNull();
   });
 
   it("does not send when Shift+Enter is pressed", () => {

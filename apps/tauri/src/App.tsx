@@ -80,6 +80,7 @@ const LiveSubtitleOverlay = lazy(() => import("@lynse/views/live-translation/sub
 const AboutWindow = lazy(() => import("@lynse/views/about/about-window").then(({ AboutWindow }) => ({ default: AboutWindow })));
 const FeedbackWindow = lazy(() => import("@lynse/views/feedback/feedback-window").then(({ FeedbackWindow }) => ({ default: FeedbackWindow })));
 const ReportProblemWindow = lazy(() => import("@lynse/views/report-problem-dialog").then(({ ReportProblemWindow }) => ({ default: ReportProblemWindow })));
+const HtmlPreviewWindow = lazy(() => import("@lynse/views/chat/html-preview-window").then(({ HtmlPreviewWindow }) => ({ default: HtmlPreviewWindow })));
 
 function AppShell() {
   const { pathname } = useNavigation();
@@ -121,6 +122,7 @@ function renderWindow(kind: string | null) {
     case "about": return <AboutWindow />;
     case "feedback": return <FeedbackWindow getStoredValue={secureStorage.getItem} />;
     case "report": return <ReportProblemWindow />;
+    case "html-preview": return <HtmlPreviewWindow />;
     default: {
       const desktop = (window as Window & { desktopAPI?: DesktopApi }).desktopAPI;
       const appVersion = desktop?.appInfo?.version ?? "1.2.20";

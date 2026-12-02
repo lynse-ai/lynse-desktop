@@ -4923,6 +4923,12 @@ const FEEDBACK_WINDOW_HEIGHT: f64 = 760.0;
 const REPORT_WINDOW_WIDTH: f64 = 720.0;
 const REPORT_WINDOW_HEIGHT: f64 = 640.0;
 
+/// Logical size of the standalone HTML-report preview window: infographic
+/// summary cards are tall portrait layouts, so err on the large side; the
+/// window is resizable down to 480×360.
+const HTML_PREVIEW_WINDOW_WIDTH: f64 = 900.0;
+const HTML_PREVIEW_WINDOW_HEIGHT: f64 = 700.0;
+
 /// Center `window` over the main window (falling back to the screen center),
 /// so the About popup reads as attached to the app instead of free-floating.
 fn center_window_over_main(
@@ -5287,6 +5293,98 @@ async fn open_report_window(app: AppHandle, title: Option<String>) -> CommandRes
         let _ = window.set_focus();
     }
     Ok(())
+}
+
+/// The report body handed from the chat surface to the HTML preview window.
+/// Lives only in host memory — the signed download URL never enters the
+/// preview window, so nothing can leak the object host or signature.
+#[derive(Clone)]
+struct HtmlPreviewPayload {
+    title: String,
+    html: String,
+}
+
+static HTML_PREVIEW_PAYLOAD: Mutex<Option<HtmlPreviewPayload>> = Mutex::new(None);
+
+/// Open (or refocus) the sandboxed HTML-preview window for a chat report.
+/// The renderer stores the report body here first, so an already-open window
+/// only needs a reload nudge to pick up the fresh payload. Built off the
+/// main thread like the recording island: creating a webview window on the
+/// main thread deadlocks on Windows (the same WebView2 issue that kept the
+/// About/feedback popups from appearing there).
+#[tauri::command]
+async fn open_html_preview_window(app: AppHandle, title: String, html: String) -> CommandResult<()> {
+    log::info!("[window:html-preview] open requested");
+    let window_title = if title.trim().is_empty() {
+        "Lynse".to_string()
+    } else {
+        title.clone()
+    };
+    *HTML_PREVIEW_PAYLOAD
+        .lock()
+        .map_err(|error| format!("lock preview payload: {error}"))? =
+        Some(HtmlPreviewPayload { title, html });
+    if let Some(window) = app.get_webview_window("html-preview") {
+        let revealed = window.show().and_then(|_| window.set_focus());
+        let _ = window.emit("lynse://html-preview-reload", ());
+        return revealed.map_err(|error| format!("show html-preview window: {error}"));
+    }
+    tauri::async_runtime::spawn(async move {
+        let window = match WebviewWindowBuilder::new(
+            &app,
+            "html-preview",
+            WebviewUrl::App("index.html?window=html-preview".into()),
+        )
+        .title(window_title)
+        .inner_size(HTML_PREVIEW_WINDOW_WIDTH, HTML_PREVIEW_WINDOW_HEIGHT)
+        .min_inner_size(480.0, 360.0)
+        .resizable(true)
+        .maximizable(false)
+        .minimizable(false)
+        .visible(false)
+        .on_page_load(|window, payload| {
+            if payload.event() == PageLoadEvent::Finished {
+                log::info!("[window:html-preview] page load finished, revealing");
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        })
+        .build()
+        {
+            Ok(window) => window,
+            Err(error) => {
+                log::error!("[window:html-preview] build failed: {error}");
+                return;
+            }
+        };
+        log::info!("[window:html-preview] created, reveal armed on page load");
+        center_window_over_main(
+            &app,
+            &window,
+            HTML_PREVIEW_WINDOW_WIDTH,
+            HTML_PREVIEW_WINDOW_HEIGHT,
+        );
+        #[cfg(target_os = "windows")]
+        ensure_window_revealed(&app, "html-preview");
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    });
+    Ok(())
+}
+
+/// What the preview window renders: the last report the chat surface pushed.
+/// Peek (not take) semantics, so a dev-mode page reload still shows content.
+#[tauri::command]
+fn html_preview_payload() -> CommandResult<Value> {
+    let payload = HTML_PREVIEW_PAYLOAD
+        .lock()
+        .map_err(|error| format!("lock preview payload: {error}"))?
+        .as_ref()
+        .map(|payload| json!({ "title": payload.title, "html": payload.html }));
+    Ok(payload.unwrap_or(Value::Null))
 }
 
 /// Creates the menu-bar / notification-area tray icon and its menu so the
@@ -5658,6 +5756,7 @@ pub fn run() {
             google_oauth::google_oauth_start, google_oauth::google_oauth_stop,
             google_oauth::google_oauth_exchange, google_oauth::google_oauth_firebase_signin,
             diagnostics_read_logs, diagnostics_prepare_report, attachment_save,
+            open_html_preview_window, html_preview_payload,
             attachment_text, share_file,
             live_translation::live_translation_permissions,
             live_translation::live_translation_request_permission,

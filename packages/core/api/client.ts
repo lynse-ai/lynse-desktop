@@ -127,6 +127,22 @@ function agentSessionText(key: string, fallback: string): string {
   return typeof text === "string" && text.trim() ? text : fallback;
 }
 
+/**
+ * Accept-Language tag for localized business content (ops-configured chat
+ * recommendations key their language off this header). Follows the active
+ * interface language; falls back to en-US before i18n boots or for codes
+ * the mapping does not cover.
+ */
+export function currentAcceptLanguageTag(): string {
+  switch (currentLynclawLanguage()) {
+    case "zh": return "zh-CN";
+    case "zh-hant": return "zh-TW";
+    case "ja": return "ja-JP";
+    case "ko": return "ko-KR";
+    default: return "en-US";
+  }
+}
+
 export class ApiClient {
   // The actual Lynse backend URL — the address the user entered on the
   // login/API-config page (persisted as lynse_api_url). No default here.
@@ -355,6 +371,11 @@ export class ApiClient {
     if (this.identity?.platform) {
       headers["X-Client-Platform"] = this.identity.platform;
     }
+    // Localized business content (ops-configured recommendations) keys off
+    // the app language; callers may still override via init.headers.
+    if (!headers["Accept-Language"]) {
+      headers["Accept-Language"] = currentAcceptLanguageTag();
+    }
 
     // Route through local proxy
     const url = apiRequestUrl(baseUrl, path);
@@ -492,6 +513,7 @@ export class ApiClient {
     if (requestToken) headers["Authorization"] = requestToken;
     if (this.apiKey && !agentChat) headers["X-API-Key"] = this.apiKey;
     if (this.identity?.platform) headers["X-Client-Platform"] = this.identity.platform;
+    if (!headers["Accept-Language"]) headers["Accept-Language"] = currentAcceptLanguageTag();
 
     const url = apiRequestUrl(baseUrl, path);
 

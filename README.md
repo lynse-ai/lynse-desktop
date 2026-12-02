@@ -17,7 +17,7 @@ Lynse 是一个跨平台桌面应用（同时提供 Web 版）：把会议录音
   - whisper.cpp sidecar（Windows · Vulkan 加速）
   - FunASR（Paraformer + FSMN VAD）、MLX-Whisper、WhisperX（词级对齐）、MOSS-Transcribe（说话人分离）、VibeVoice-ASR-BitNet（CPU）
 - **本地声纹识别**：sherpa-onnx + 3D-Speaker CAM++（Apache-2.0，约 28 MB 模型），按声纹自动标注/匹配说话人，全程本机运行
-- **实时翻译**：录音/会议进行中的多语种实时转写与翻译
+- **实时翻译**：录音/会议进行中的多语种实时转写与翻译（桌面端实时转写仅支持用户 BYOK 模式，需自行配置服务商 API Key）
 - **热词包**：针对专有名词、人名、产品名提升识别准确率
 - **会议纪要与 AI 助手**：结构化纪要（标题、要点、行动项）、Markdown 编辑、可追问整场会议的 AI 对话
 - **云同步与备份**：录音云端同步（断点续传）、WebDAV 备份
@@ -81,7 +81,7 @@ Lynse is a cross-platform desktop app (with a Web edition): import meeting recor
   - whisper.cpp sidecar (Windows · Vulkan accelerated)
   - FunASR (Paraformer + FSMN VAD), MLX-Whisper, WhisperX (word-level alignment), MOSS-Transcribe (diarization), VibeVoice-ASR-BitNet (CPU)
 - **Local voiceprint recognition**: sherpa-onnx + 3D-Speaker CAM++ (Apache-2.0, ~28 MB model) labels and matches speakers automatically — fully on-device
-- **Live translation**: real-time transcription and translation while a meeting is in progress
+- **Live translation**: real-time transcription and translation while a meeting is in progress (desktop live transcription supports BYOK mode only — configure your own provider API key)
 - **Hotword packages**: boost accuracy for proper nouns, names, and product terms
 - **Minutes & AI assistant**: structured minutes (title, takeaways, action items), Markdown editing, and a chat that can answer questions about the whole meeting
 - **Cloud sync & backup**: recording cloud sync with resumable uploads, plus WebDAV backup

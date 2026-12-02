@@ -117,6 +117,13 @@ export type DesktopApi = {
     // route as `save` — the renderer cannot reach the signed hosts itself.
     text: (url: string) => Promise<string>;
   };
+  // In-app HTML report preview: `open` hands the report body to the host and
+  // pops (or refocuses) the sandboxed preview window; `payload` is what the
+  // preview window itself reads back.
+  htmlPreview: {
+    open: (title: string, html: string) => Promise<void>;
+    payload: () => Promise<{ title: string; html: string } | null>;
+  };
   // Stages the payload to a temp file and opens the OS share sheet for it
   // (macOS NSSharingServicePicker). Rejects with "share_sheet_unsupported"
   // where the platform has none — callers fall back to saving.
@@ -1028,6 +1035,10 @@ export async function installTauriBridge(windowKind: string | null = null): Prom
         return { path };
       },
       text: (url) => command<string>("attachment_text", { url }),
+    },
+    htmlPreview: {
+      open: (title, html) => command<void>("open_html_preview_window", { title, html }),
+      payload: () => command<{ title: string; html: string } | null>("html_preview_payload"),
     },
     share: {
       // Base64 instead of a JSON number array: a multi-megabyte PNG balloons

@@ -8,7 +8,7 @@ import { getAuthStore } from "@lynse/core/auth";
 import { api } from "@lynse/core/api/client";
 import { downloadContextReview, isContextExportPath } from "@lynse/core/api";
 import { toast } from "sonner";
-import { Check, Download, FileText, Fullscreen, Loader2, Share, X, ZoomIn, ZoomOut } from "../icons";
+import { Check, Download, Eye, FileText, Fullscreen, Loader2, Share, X, ZoomIn, ZoomOut } from "../icons";
 import { cn } from "@lynse/ui/lib/utils";
 import type { AttachmentDraft } from "./chat-attachment-upload";
 import { formatFileSize } from "./chat-attachment-upload";
@@ -37,6 +37,12 @@ type DesktopDownloadBridge = {
     text?: (url: string) => Promise<string>;
   };
   openExternal?: (url: string) => Promise<void>;
+  // In-app HTML report preview: the host stores the report body and pops (or
+  // refocuses) the sandboxed preview window. Web builds have neither.
+  htmlPreview?: {
+    open?: (title: string, html: string) => Promise<void>;
+    payload?: () => Promise<{ title: string; html: string } | null>;
+  };
 };
 
 /**
@@ -663,6 +669,17 @@ function AttachmentItem({
     );
   }
 
+  if (kind === "html") {
+    return (
+      <HtmlAttachmentCard
+        attachment={attachment}
+        name={name}
+        href={href}
+        refresh={refresh}
+      />
+    );
+  }
+
   // Nothing below navigates. A signed URL in an <a href> or an <iframe src>
   // puts the object host, key and signature in the address bar and the status
   // bar, so the bytes land on disk first and the user's own app opens them.
@@ -720,11 +737,6 @@ function AttachmentItem({
     >
       <FileText className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="truncate">{name}</span>
-      {kind === "html" && (
-        <span className="ml-auto shrink-0 rounded bg-muted px-1.5 py-0.5 text-3xs font-medium text-muted-foreground">
-          HTML
-        </span>
-      )}
       {downloading ? (
         <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
       ) : (
@@ -836,6 +848,163 @@ function MarkdownAttachmentCard({
         <Download className="size-3.5 shrink-0 text-muted-foreground" />
       )}
     </button>
+  );
+}
+
+/**
+ * The report's real title for filenames and the preview header: the
+ * document's <title>, falling back to the first <h1>, then og:title.
+ * Decoding and cleanup run through DOMParser (no regex over entities), and
+ * the result is sanitized for file systems like `markdownTitle`.
+ */
+function htmlTitle(html: string): string | null {
+  try {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const raw =
+      doc.title?.trim() ||
+      doc.querySelector("h1")?.textContent?.trim() ||
+      doc.querySelector('meta[property="og:title"]')?.getAttribute("content")?.trim() ||
+      "";
+    const value = raw
+      .replace(/[\\/:*?"<>|]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
+    return value || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * HTML report attachment (the visual-summary card the assistant renders
+ * server-side), mirroring the markdown card: the body is fetched once on
+ * mount and the document's own title becomes the display and saved filename
+ * ("summary.html" → the report's name), while the text stays in memory so
+ * downloads keep working after the signed URL has expired.
+ *
+ * When the desktop bridge exposes the preview window, tapping the card (or
+ * the eye button) opens the report there instead of saving — the body is
+ * handed to the host, so the signed URL never reaches an address bar or an
+ * iframe inside the chat surface. Without the bridge (web), the card keeps
+ * the plain download behavior.
+ */
+function HtmlAttachmentCard({
+  attachment,
+  name,
+  href,
+  refresh,
+}: {
+  attachment: ChatAttachment;
+  name: string;
+  href: string;
+  refresh: () => Promise<string | null>;
+}) {
+  const { t } = useTranslation();
+  const [text, setText] = useState<string | null>(attachment.text ?? null);
+  const [downloading, setDownloading] = useState(false);
+  const title = useMemo(() => (text == null ? null : htmlTitle(text)), [text]);
+  const displayName = title ? `${title}.html` : name;
+  const previewTitle = title ?? name.replace(/\.html?$/i, "");
+  const bridge = (window as Window & { desktopAPI?: DesktopDownloadBridge }).desktopAPI;
+  const canPreview = Boolean(bridge?.htmlPreview?.open);
+
+  useEffect(() => { if (attachment.text !== undefined) setText(attachment.text); }, [attachment.text]);
+
+  // Background fetch for the title and the preview body. Old history cards
+  // may carry an already-expired signature: re-sign once and retry before
+  // giving up (the card then keeps the server's generic name).
+  useEffect(() => {
+    if (text != null) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const body = await loadAttachmentText(href);
+        if (!cancelled) setText(body);
+        return;
+      } catch {
+        // Expired or unreachable — fall through to the re-sign retry.
+      }
+      const fresh = attachment.id ? await refresh() : null;
+      if (!fresh || cancelled || fresh === href) return;
+      try {
+        const body = await loadAttachmentText(fresh);
+        if (!cancelled) setText(body);
+      } catch { /* keep the server's generic name */ }
+    })();
+    return () => { cancelled = true; };
+  }, [text, href, attachment.id, refresh]);
+
+  const preview = () => {
+    if (!bridge?.htmlPreview?.open || text == null) return;
+    void bridge.htmlPreview.open(previewTitle, text).catch(() => {
+      toast.error(t("chat.html_preview_failed"));
+    });
+  };
+
+  const save = () => {
+    if (downloading) return;
+    setDownloading(true);
+    void (async () => {
+      // Prefer the in-memory body — the signed URL may already be dead and
+      // the download then never depends on re-signing success.
+      let local: string | null = null;
+      try {
+        const target = text != null
+          ? (local = URL.createObjectURL(new Blob([text], { type: "text/html;charset=utf-8" })))
+          : (attachment.id ? await refresh() : null) || href;
+        await downloadAttachment(target, displayName, t("chat.attachment_download_done"));
+      } finally {
+        if (local) URL.revokeObjectURL(local);
+        setDownloading(false);
+      }
+    })();
+  };
+
+  const mainAction = canPreview ? preview : save;
+
+  return (
+    <div className="flex min-w-0 items-center gap-1 rounded-xl border border-border bg-card py-1 pl-3 pr-1.5 text-xs text-foreground">
+      <button
+        type="button"
+        onClick={mainAction}
+        title={canPreview ? t("chat.html_preview") : displayName}
+        disabled={downloading || (canPreview && text == null)}
+        className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left disabled:opacity-50"
+      >
+        <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="truncate">{displayName}</span>
+        <span className="ml-auto shrink-0 rounded bg-muted px-1.5 py-0.5 text-3xs font-medium text-muted-foreground">
+          HTML
+        </span>
+      </button>
+      {canPreview && (
+        <button
+          type="button"
+          onClick={preview}
+          title={t("chat.html_preview")}
+          aria-label={t("chat.html_preview")}
+          disabled={text == null}
+          className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-50"
+        >
+          <Eye className="size-3.5" />
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={save}
+        title={t("chat.attachment_download")}
+        aria-label={t("chat.attachment_download")}
+        disabled={downloading}
+        className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-50"
+      >
+        {downloading ? (
+          <Loader2 className="size-3.5 animate-spin" />
+        ) : (
+          <Download className="size-3.5" />
+        )}
+      </button>
+    </div>
   );
 }
 

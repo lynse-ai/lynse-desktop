@@ -54,6 +54,9 @@ export function ProviderSettings({
 
   return (
     <div className="space-y-3">
+      <p className="text-2xs leading-relaxed text-muted-foreground">
+        {t("live_translation.byok_only_hint")}
+      </p>
       <div className="space-y-1.5">
         {!hideLabel && (
           <Label htmlFor="lt-provider" className="text-2xs">

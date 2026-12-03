@@ -5,6 +5,7 @@
 首次部署：2026-11-11（release /opt/lynse-web-cn/releases/20261111-0218，bundle sha256 89a1e57a…）。
 
 后续发版记录：
+- Web 0.1.2 于 2026-12-03 发布。版本目录为 `releases/20261203-141610-web-0.1.2`，bundle SHA-256 为 `0dcbb1b11f3fe5eb8540df9deafe2bed4fc798a31873ad57bc1ed3ef9ee9ddb3`。MCP CN 连接器 zip 升级 0.2.3（lynse-mcp 0.2.3 候选：连接器 version 0.2.3 + server-side OAuth 元数据，端点 `https://mcp.lynse.cn/mcp`），`MCP_CN_VERSION` 同步 0.2.3，downloads 保留 0.2.2 与 CLI 1.8.8–1.8.12 旧链接。本次走 OSS 中转 + 云助手（阿里云 OAuth 凭据 11-27 过期，重新授权后执行；本机已无可登录该 ECS 的 SSH 密钥）。回滚目标：`releases/20261125-locale-only`。
 - Web 0.1.1 于 2026-11-19 发布。版本目录为 `releases/20261119-185530-web-0.1.1`，bundle SHA-256 为 `f2efdd2a7488b73d9eca90a27bc5d13ae5b2c94e9093a041619088a873c94df4`。更新 MCP 0.2.2 和 CLI 1.8.12 接入指引，在「我的授权」与 CLI 指南中提供设备授权入口。
 - 2026-11-18：releases/20261118-1443，bundle sha256 683aba51…（620f1dce + 工作区 locales 两文案：静默自停 60s→90s、录音卡插件描述改设备页入口；Apple 登录全量代码随包，Apple 后台 Return URL 已绑定 api.lynse.cn。本次 SSH 直传 ECS，未走 OSS 中转——安全组 22 已开）。
 - 2026-11-18：releases/20261118-1204，bundle sha256 8b5bd03f…（3007163d：微信扫码 web 闸门修复 + 绑定 landing authType/跳转；构建于干净 worktree，避开并行会话未提交的 locales 改动）。
@@ -57,7 +58,7 @@ Agent 配置的版本号和下载文件名由 `packages/views/agent-config/share
 | `lynse_cli-1.8.12-py3-none-any.whl` | `lynse-cli/dist/lynse-cli-agent-bundle-1.8.12/wheel/lynse_cli-1.8.12-py3-none-any.whl` |
 | `lynse-cli-skill-1.8.12.zip` | `lynse-cli/dist/lynse-cli-skill-1.8.12.zip` |
 | `lynse-cli-skill-workbuddy-1.8.12.zip` | `lynse-cli/dist/lynse-cli-skill-workbuddy-1.8.12.zip` |
-| `lynse-mcp-workbuddy-cn-0.2.2.zip` | `lynse-mcp/dist/lynse-workbuddy-cn.zip` |
+| `lynse-mcp-workbuddy-cn-0.2.3.zip` | `lynse-mcp/dist/lynse-workbuddy-cn.zip`（lynse-mcp 0.2.3 构建） |
 
 启用共用登录时，先部署含 `/app/login/authorize` 的 Web App，再在承接 MCP `/authorize` 与网站 `/platform/oauth/api/` 的授权网关中设置 `LYNSE_MCP_WEB_CONSENT_PATH=/app/login/authorize`。保持这两个入口指向共享授权存储的实例。Web 反代关闭该页面的访问日志，避免记录 `ticket`。灰度使用同一浏览器验证从 Web 登录后打开 MCP 授权直接显示已登录账号。另验证 CLI 六位码授权和 MCP 客户端回调。
 

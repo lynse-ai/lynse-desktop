@@ -12,7 +12,7 @@ export function mcpEndpointUrl(): string {
 const DOWNLOADS_URL = "https://www.lynse.cn/app/downloads";
 
 export const CLI_VERSION = "1.8.12";
-export const MCP_CN_VERSION = "0.2.2";
+export const MCP_CN_VERSION = "0.2.3";
 export const CLI_WHEEL_URL = `${DOWNLOADS_URL}/lynse_cli-${CLI_VERSION}-py3-none-any.whl`;
 export const CLI_INSTALL_COMMAND = `uv tool install --force "${CLI_WHEEL_URL}"`;
 export const CLI_SIGN_IN_COMMAND = "lynse auth login --device";

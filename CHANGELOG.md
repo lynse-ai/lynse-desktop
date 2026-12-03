@@ -19,6 +19,40 @@
 > advertised it (its manifest mirror failed and the rollout was cancelled), so
 > that work plus the todo card redesign shipped together as 1.2.7.
 
+## 1.2.20 (2026-12-03)
+
+### New Features
+
+- Interactive mind map tab: added a Mind Map tab in meeting details to view and expand/collapse cloud-generated mind maps interactively, with empty-state guidance and retry while generating.
+- AI reply feedback: added icon-only thumbs up and thumbs down actions on assistant replies in both the chat page and workspace side panel, with optional dislike comments, rating switching, and cancellation.
+
+### Improvements
+
+- Localization coverage: completed missing Traditional Chinese, Japanese, and Korean translations across recording card management, AI chat, and todo board views.
+
+### Fixed
+
+- macOS system dialog localization: native file pickers, save sheets, and permission prompts on macOS now follow the system language instead of defaulting to English.
+- PNG screenshot annotation: fixed annotation failures when editing attached PNG images in the problem report dialog.
+- Chat error recovery: cleared the stuck "Generating a response…" composer state when an assistant turn ends with an error, and removed duplicated error messages.
+- Knowledge base error copy: fixed raw double-prefixed localization keys appearing when knowledge base requests fail.
+
+### 新功能
+
+- 会议详情新增交互式思维导图标签页：支持直接查看并展开/收起云端生成的思维导图，生成中自动展示状态提示与重试入口。
+- 小灵助手回复新增点赞/点踩反馈：主聊天页与工作台右侧聊天面板均支持纯图标赞/踩操作，点踩可附可选说明，支持随时切换与取消反馈。
+
+### 改进
+
+- 多语言翻译补全：补齐录音卡管理、AI 聊天与待办看板在繁体中文、日语和韩语下的缺失文案。
+
+### 错误修复
+
+- macOS 系统弹窗语言适配：修复中文等非英文系统下文件选择框、保存对话框与系统权限弹窗显示为英文的问题。
+- 问题反馈 PNG 图片标注：修复在问题反馈窗口中对上传的 PNG 图片进行涂鸦标注时报错失败的问题。
+- 聊天报错状态与文案修复：修复对话中途出错后输入框卡在「正在生成回复」且重复显示错误提示的问题。
+- 知识库错误提示修复：修复知识库连接失败时偶现原始多语言键名的问题。
+
 ## 1.2.19 (2026-11-28)
 
 ### New Features

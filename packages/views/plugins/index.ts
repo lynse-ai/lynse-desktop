@@ -36,5 +36,6 @@ export { isBotChannelActive } from "./channel-plugin-gate";
 export { useEmitTranscriptionCompleted } from "./transcription-events";
 export { PluginHost } from "./plugin-host";
 export { PluginCommunitySection } from "./plugin-community-section";
+export { PluginCenterPage } from "./plugin-center";
 
 import "./builtin";

@@ -15,8 +15,19 @@ export const APP_THEME_BOOT_SNIPPET = `
     var dark = mode === "dark" || mode === "light"
       ? mode === "dark"
       : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    // Pre-paint <html lang> so lang-scoped CSS (the zh 13.5px baseline) never
+    // flashes the Latin default; i18n's syncDocumentLang takes over later.
+    var savedLocale = null;
+    for (var k = 0; k < ["lynse_locale", "lynse-lang", "lynse_lang"].length; k++) {
+      var v = localStorage.getItem(["lynse_locale", "lynse-lang", "lynse_lang"][k]);
+      if (v) { savedLocale = v; break; }
+    }
+    document.documentElement.lang = savedLocale
+      || (navigator.languages && navigator.languages[0])
+      || navigator.language
+      || "en";
     var pairs = {
-      lynse: ["#5f67d8", "#fafafa", "#202023", "#e0b15c", "#17181b", "#f5f3ee"],
+      lynse: ["#5f67d8", "#f4f4f6", "#0d253d", "#5f67d8", "#171721", "#ededf3"],
       chatgpt: ["#10a37f", "#ffffff", "#0d0d0d", "#19c37d", "#212121", "#ececec"],
       absolutely: ["#f97316", "#fff7ed", "#431407", "#cc7d5e", "#2d2d2b", "#f9f9f7"],
       ayu: ["#ff9940", "#faf8f5", "#575653", "#e6b673", "#0b0e14", "#bfbdb6"],

@@ -38,7 +38,9 @@ import {
   BookOpen,
   MoreHorizontal,
   Pin,
+  Puzzle,
 } from "../icons";
+import { onOpenSettingsAt, onCloseSettings } from "../settings/settings-bus";
 
 // Module-level constants keep the notification selector identities stable across renders.
 const selectSystemUnread = selectUnreadByTypes(["system"]);
@@ -99,6 +101,9 @@ export function LynseSidebar() {
   const contextUserId = useAuthStore((s) => s.isAuthenticated ? s.user?.id ?? null : null);
   const contextEnabled = useContextInboxEnabled(contextUserId);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Section the dialog should land on when it next opens ("account" for the
+   *  plain gear entry; overridden by the settings-bus open-at intents). */
+  const [settingsSection, setSettingsSection] = useState("account");
   const [moreOpen, setMoreOpen] = useState(false);
   const pinnedKeys = useSidebarPreferences((state) => state.pinnedItems);
   const togglePin = useSidebarPreferences((state) => state.togglePin);
@@ -112,6 +117,19 @@ export function LynseSidebar() {
   useEffect(() => {
     void useSidebarPreferences.persist.rehydrate();
   }, []);
+
+  // Cross-surface settings intents: pages (plugin center's built-in capability
+  // cards) pop the dialog at a section; in-dialog content hands control back
+  // to a page via closeSettings().
+  useEffect(
+    () =>
+      onOpenSettingsAt((sectionId) => {
+        setSettingsSection(sectionId);
+        setSettingsOpen(true);
+      }),
+    [],
+  );
+  useEffect(() => onCloseSettings(() => setSettingsOpen(false)), []);
 
   const nickname = (data?.nickname as string) || "User";
   const initials = nickname.slice(0, 2).toUpperCase();
@@ -147,8 +165,15 @@ export function LynseSidebar() {
         push("/chat");
       },
     },
+    {
+      key: "plugins",
+      label: t("nav.plugins"),
+      icon: Puzzle,
+      path: "/plugins",
+    },
   ].filter((item) =>
     item.key === "inspiration" ? featureFlags.inspiration && Boolean(getDesktopInspirationApi())
+    : item.key === "plugins" ? !isWeb && featureFlags.pluginMarketplace
     : true,
   );
 
@@ -332,8 +357,11 @@ export function LynseSidebar() {
             {wide && <span className="text-[13px] font-medium">{t("nav.notifications")}</span>}
           </NavButton>
         )}
-        <UserProfileDropdown
-          onOpenSettings={() => setSettingsOpen(true)}
+          <UserProfileDropdown
+            onOpenSettings={() => {
+              setSettingsSection("account");
+              setSettingsOpen(true);
+            }}
           side={wide ? "top" : "right"}
           trigger={
             <button
@@ -357,7 +385,11 @@ export function LynseSidebar() {
         />
       </div>
     </aside>
-    <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+    <SettingsDialog
+      open={settingsOpen}
+      onOpenChange={setSettingsOpen}
+      initialSectionId={settingsSection}
+    />
     <AppUpdateDialog />
     </>
   );

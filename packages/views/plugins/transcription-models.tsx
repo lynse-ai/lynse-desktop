@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@lynse/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@lynse/ui/components/ui/card";
@@ -9,10 +9,8 @@ import { Progress } from "@lynse/ui/components/ui/progress";
 import { cn } from "@lynse/ui/lib/utils";
 import { useTranslation } from "@lynse/core/i18n/react";
 import {
-  type DesktopLocalTranscriptionApi,
   type SttDownloadProgress,
   type SttEngine,
-  type SttModelInfo,
   type TranscribeConfig,
   FUNASR_MODEL_ID,
   FUNASR_NANO_MODEL_ID,
@@ -26,6 +24,7 @@ import {
 import { isMacDesktop } from "../layout/use-maximized";
 import { ChevronRight } from "../icons";
 import { definePlugin, registerPlugin } from "./registry";
+import { useSttModels } from "./use-stt-models";
 import type { PluginManifest } from "./types";
 
 /**
@@ -137,7 +136,7 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
  *  each one shows. Rust reports them under the card the user clicked so the
  *  runtime and the model read as one flow — without these, verify + install
  *  look like a download stuck at 100%. */
-const RUNTIME_PHASE_LABELS: Partial<Record<SttDownloadProgress["phase"], string>> = {
+export const RUNTIME_PHASE_LABELS: Partial<Record<SttDownloadProgress["phase"], string>> = {
   runtime_downloading: "settings.stt_status_runtime_downloading",
   runtime_verifying: "settings.stt_status_runtime_verifying",
   runtime_installing: "settings.stt_status_runtime_installing",
@@ -147,7 +146,7 @@ const RUNTIME_PHASE_LABELS: Partial<Record<SttDownloadProgress["phase"], string>
  *  set so the engine list in settings and the cards here can no longer drift
  *  apart. Resolved at render time (not module scope) so tests can flip the
  *  platform. */
-function visibleModelCatalog(): TranscriptionModelEntry[] {
+export function visibleModelCatalog(): TranscriptionModelEntry[] {
   return isMacDesktop
     ? TRANSCRIPTION_MODEL_CATALOG
     : TRANSCRIPTION_MODEL_CATALOG.filter((entry) => NON_MAC_ENGINES.has(entry.engine));
@@ -195,7 +194,7 @@ export function registerTranscriptionModelPlugins(): void {
 
 /** Whether a saved TranscribeConfig still routes to this model (default or
  *  any per-language override) — the uninstall-protection check. */
-function isModelReferenced(
+export function isModelReferenced(
   config: TranscribeConfig,
   engine: SttEngine,
   modelId: string,
@@ -217,7 +216,7 @@ const BADGE_LABEL_KEYS: Record<TranscriptionModelEntry["badges"][number], string
 
 /** Human-readable download byte counts: GiB for model-scale artifacts,
  * MB for the smaller whisper tiers. */
-function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
   if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
   return `${Math.round(bytes / 1024)} KB`;
@@ -234,47 +233,9 @@ export function TranscriptionModelsSection({
   onOpenSettings?: () => void;
 }) {
   const { t } = useTranslation();
-  const api: DesktopLocalTranscriptionApi | null = getDesktopLocalTranscriptionApi();
-  const [models, setModels] = useState<SttModelInfo[]>([]);
-  const [progress, setProgress] = useState<SttDownloadProgress | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { api, models, progress, busy, download, remove, error } = useSttModels();
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!api) return;
-    let cancelled = false;
-    let unlisten: (() => void) | undefined;
-    api
-      .listSttModels()
-      .then((loaded) => {
-        if (!cancelled) setModels(loaded.models);
-      })
-      .catch(() => undefined);
-    api
-      .onSttDownloadProgress((event) => {
-        setProgress(event);
-        // Snapshot the settled result into the list so statuses stay honest
-        // between the command's own return and the next manual refresh.
-        if (event.phase === "done" || event.phase === "error") {
-          api
-            .listSttModels()
-            .then((loaded) => {
-              if (!cancelled) setModels(loaded.models);
-            })
-            .catch(() => undefined);
-        }
-      })
-      .then((dispose) => {
-        if (cancelled) dispose();
-        else unlisten = dispose;
-      });
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, [api]);
 
   if (!api) return null;
 
@@ -293,18 +254,7 @@ export function TranscriptionModelsSection({
   // Arrow consts (not hoisted declarations) so the `api` narrowing above
   // holds inside the closures.
   const handleDownload = async (entry: TranscriptionModelEntry) => {
-    setBusy(true);
-    setError(null);
-    setProgress(null);
-    try {
-      const loaded = await api.downloadSttModel(entry.engine, entry.modelId);
-      setModels(loaded.models);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      setProgress(null);
-    }
+    await download(entry.engine, entry.modelId);
   }
 
   const handleDelete = async (entry: TranscriptionModelEntry) => {
@@ -324,16 +274,7 @@ export function TranscriptionModelsSection({
     } catch {
       // Config unavailable — fall through to the plain delete path.
     }
-    setBusy(true);
-    setError(null);
-    try {
-      const loaded = await api.deleteSttModel(entry.engine, entry.modelId);
-      setModels(loaded.models);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
+    await remove(entry.engine, entry.modelId);
   }
 
   return (

@@ -21,7 +21,6 @@ import {
   Captions,
   Cpu,
   Info,
-  Puzzle,
   Bot,
   Plug,
   Palette,
@@ -62,7 +61,6 @@ import { HotwordLibraryCard } from "./hotword-library-card";
 
 import {
   getSettingsSections,
-  PluginCommunitySection,
   usePluginStore,
 } from "../plugins";
 // Fixed width AND height so switching sections never resizes the window —
@@ -129,7 +127,16 @@ export function SettingsDialogContent({
         <AccountCard />
         <UsageCard />
 
-        <StorageCard onManageModels={hasLocalTranscription ? () => setActiveSectionId("stt") : undefined} />
+        <StorageCard
+          onManageModels={
+            hasLocalTranscription
+              ? () => {
+                  onOpenChange(false);
+                  navigation.push("/plugins");
+                }
+              : undefined
+          }
+        />
       </>
     ),
   });
@@ -258,7 +265,12 @@ export function SettingsDialogContent({
       content: (
         <SttSettingsSection
           onBrowseModels={
-            featureFlags.pluginMarketplace ? () => setActiveSectionId("plugins") : undefined
+            featureFlags.pluginMarketplace
+              ? () => {
+                  onOpenChange(false);
+                  navigation.push("/plugins");
+                }
+              : undefined
           }
         />
       ),
@@ -285,14 +297,9 @@ export function SettingsDialogContent({
     });
   }
 
-  if (featureFlags.pluginMarketplace) {
-    sections.push({
-      id: "plugins",
-      label: t("plugins.community.title"),
-      icon: Puzzle,
-      content: <PluginCommunitySection onOpenSection={setActiveSectionId} />,
-    });
-  }
+  // The plugin community graduated out of settings into a standalone first
+  // class page (/plugins, see Dashboard's PageRouter) — the tab is gone; the
+  // STT "browse models" and storage "manage models" jumps navigate there.
 
   // About is environment-independent (desktop window on Tauri, dialog fallback
   // on web), so it always gets a nav entry — last, like native settings apps.

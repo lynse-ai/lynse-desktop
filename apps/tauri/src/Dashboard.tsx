@@ -25,6 +25,7 @@ const MemoryPage = lazy(() => import("@lynse/views/workbench/page").then(({ Memo
 const AudioEditorPage = lazy(() => import("@lynse/views/audio-editor").then(({ AudioEditorPage }) => ({ default: AudioEditorPage })));
 const InspirationPage = lazy(() => import("@lynse/views/inspiration/page").then(({ InspirationPage }) => ({ default: InspirationPage })));
 const NotificationsPage = lazy(() => import("@lynse/views/notifications/page").then(({ NotificationsPage }) => ({ default: NotificationsPage })));
+const PluginCenterPage = lazy(() => import("@lynse/views/plugins").then(({ PluginCenterPage }) => ({ default: PluginCenterPage })));
 
 function PageRouter() {
   const { pathname, push } = useNavigation();
@@ -67,6 +68,12 @@ function PageRouter() {
   } else if (pathname.startsWith("/memory")) {
     page = <MemoryPage />;
     route = "memory";
+  } else if (featureFlags.pluginMarketplace && pathname.startsWith("/plugins")) {
+    // The plugin center is a first-class destination, not a settings tab —
+    // this branch sits before the plugin-contributed fallback so a plugin
+    // can never shadow it.
+    page = <PluginCenterPage />;
+    route = "plugins";
   } else if (pluginPage) {
     const Page = pluginPage.component;
     page = <Page />;

@@ -63,19 +63,31 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    /* Micro type scale — steps below/between Tailwind's named sizes for dense UI
-       (badges, metadata, sidebar labels). Rem-based so they follow user font-size
-       preferences; text-13 covers the 13px step between xs (12) and sm (14). */
-    --text-3xs: 0.625rem;
-    --text-2xs: 0.6875rem;
-    --text-13: 0.8125rem;
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    /* Micro type scale — a px-fine ladder below/between Tailwind's named sizes
+       for dense UI (badges, metadata, sidebar labels), magpie-style: half-steps
+       (11.5/12.5/13.5) let density move in small increments instead of whole
+       Tailwind jumps. Rem-based so they follow user font-size preferences. Each
+       token pins line-height 1.4 so the scale carries its own discipline; an
+       explicit leading-* utility still overrides per-element. */
+    --text-3xs: 0.625rem;                          /* 10px */
+    --text-3xs--line-height: 1.4;
+    --text-2xs: 0.6875rem;                         /* 11px */
+    --text-2xs--line-height: 1.4;
+    --text-11-5: 0.71875rem;                       /* 11.5px */
+    --text-11-5--line-height: 1.4;
+    --text-12-5: 0.78125rem;                       /* 12.5px */
+    --text-12-5--line-height: 1.4;
+    --text-13: 0.8125rem;                          /* 13px */
+    --text-13--line-height: 1.4;
+    --text-13-5: 0.84375rem;                       /* 13.5px */
+    --text-13-5--line-height: 1.4;
+    --radius-sm: calc(var(--radius) * 0.5);            /* 6px — small controls/tags */
+    --radius-md: calc(var(--radius) * 0.5833);         /* 7px — buttons/inputs/menus (magpie control radius) */
+    --radius-lg: var(--radius);                        /* 12px — cards */
+    --radius-xl: calc(var(--radius) * 1.1667);         /* 14px */
+    --radius-2xl: calc(var(--radius) * 1.5);           /* 18px */
+    --radius-3xl: calc(var(--radius) * 1.8333);        /* 22px */
+    --radius-4xl: calc(var(--radius) * 2.1667);        /* 26px */
 
     /* Floating shadow for overlays — multi-layer downward falloff */
     --shadow-overlay:
@@ -102,6 +114,18 @@
     --ease-exit: cubic-bezier(0.3, 0, 0.6, 0.6);    /* exits — accelerates out; dismissals must read snappier than their entrance */
 }
 
+/* Type-scale override — magpie-style UI baseline. `text-sm` is this app's body
+   workhorse (~145 files); utilities emit var() refs, so redefining the key here
+   drops every one of them from 14px to 13px with zero component edits. 1.4
+   line-height is the magpie discipline (was Tailwind's 1.4286); explicit
+   leading-* utilities still win via --tw-leading. If Chinese body copy reads
+   tight at 13px, the fallback is a zh-scoped bump to `--text-13-5` — utilities
+   resolve the var at runtime, so that stays a one-line change. */
+@theme {
+    --text-sm: 0.8125rem;              /* 13px (was 14px) — the UI body baseline */
+    --text-sm--line-height: 1.4;
+}
+
 :root {
     --font-system: system-ui, sans-serif;
     --font-sans: var(--font-system);
@@ -111,55 +135,56 @@
        Latin (same subsets as the sans), so `font-serif` never falls through
        to a browser default (fonts.css ships it for the serif editor themes). */
     --font-serif: "Noto Serif SC Variable", "Songti SC", "SimSun", serif;
-    /* Light theme: neutral white + charcoal. The canvas is a neutral white
-       (≈#fafafa, aligned with Codex/ZCode-style light themes — zero chroma,
-       no warm cast) while cards and popovers stay pure white so floating
-       surfaces lift off it. The remaining neutral ramp carries a faint violet
-       cast (hue 285.8) so greys and the brand purple read as one family.
-       Purple (#5f67d8) is reserved for a few accents — primary buttons,
-       focus rings, links, active states, info — never large surfaces. Text
-       is a lifted charcoal (≈#202023), deliberately not pure black, for a
-       softer premium feel; muted grey stays ≥ 4.5:1 on the canvas. */
-    --background: oklch(0.985 0 0);                    /* ≈#fafafa neutral white */
-    --foreground: oklch(0.245 0.006 285.8);            /* ≈#202023 */
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.245 0.006 285.8);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.245 0.006 285.8);
+    /* Light theme: magpie-style grey canvas + white cards + deep navy ink.
+       The page runs a cool light grey (#f4f4f6) while cards and popovers stay
+       pure white and float one tonal step above it; hairlines (#e3e3e8) and
+       blue-tinted shadows do the fine separation. Body text is deep navy ink
+       (#0d253d — never pure black), with ink-secondary (#273951) and ink-mute
+       (#64748d) as the quieter voices. Quiet fills follow the magpie pill
+       family (#f1f1f4 fills, #e9e9ee hover). The unified indigo accent
+       (#5f67d8) is reserved for a few accents — primary buttons, focus rings,
+       links, active states, info — never large surfaces. */
+    --background: #f4f4f6;
+    --foreground: #0d253d;
+    --card: #ffffff;
+    --card-foreground: #0d253d;
+    --popover: #ffffff;
+    --popover-foreground: #0d253d;
     --primary: #5f67d8;
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.966 0.002 285.8);             /* ≈#f3f3f5 */
-    --secondary-foreground: oklch(0.32 0.007 285.8);   /* ≈#323236 */
-    --muted: oklch(0.966 0.002 285.8);
-    --muted-foreground: oklch(0.545 0.012 285.8);      /* ≈#6f6f77, 4.8:1 on paper */
-    --accent: oklch(0.958 0.003 285.8);                /* ≈#f1f1f3 hover surface */
-    --accent-foreground: oklch(0.32 0.007 285.8);
+    --primary-foreground: #ffffff;
+    --secondary: #f1f1f4;
+    --secondary-foreground: #273951;
+    --muted: #f1f1f4;
+    --muted-foreground: #64748d;                       /* ink-mute, ≥ 4.5:1 on white */
+    --accent: #e9e9ee;                                 /* pill-hover surface */
+    --accent-foreground: #273951;
     --destructive: oklch(0.577 0.245 27.325);
     --destructive-foreground: oklch(0.985 0 0);
-    --border: oklch(0.929 0.003 285.8);                /* ≈#e7e7e9 */
-    --input: oklch(0.918 0.004 285.8);                 /* ≈#e3e3e6 */
-    /* Large input surfaces keep their own shallow elevation. */
-    --shadow-input: 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent),
-        0 4px 14px color-mix(in srgb, var(--foreground) 3.5%, transparent);
+    --border: #e3e3e8;                                 /* magpie hairline */
+    --input: #dcdce3;                                  /* neutral cool step under --border; fill-safe for bg-input */
+    /* Large input surfaces keep their own shallow elevation, tinted with the
+       Stripi shadow-blue instead of neutral black. */
+    --shadow-input: 0 1px 3px rgb(0 55 112 / 8%),
+        0 4px 14px rgb(0 55 112 / 5%);
     --shadow-input-focus: var(--shadow-input),
         0 0 0 3px color-mix(in srgb, var(--ring) 12%, transparent);
     --ring: #5f67d8;
-    /* Stroke hierarchy — descending strength */
-    --stroke-primary: oklch(0.78 0.005 285.8);         /* ≈#b7b7ba */
-    --stroke-secondary: oklch(0.867 0.004 285.8);      /* ≈#d3d3d6 */
-    --stroke-tertiary: oklch(0.929 0.003 285.8);       /* matches --border */
-    --stroke-quaternary: oklch(0.962 0.002 285.8);     /* ≈#f2f2f4 */
+    /* Stroke hierarchy — descending strength, ink-tinted so strokes read cool
+       like the hairline family (9% over white ≈ #e8ecf0). */
+    --stroke-primary: rgb(13 37 61 / 20%);
+    --stroke-secondary: rgb(13 37 61 / 13%);
+    --stroke-tertiary: rgb(13 37 61 / 9%);             /* matches --border */
+    --stroke-quaternary: rgb(13 37 61 / 4%);
     /* Restrained indigo seed — all branded accents derive from this value. */
     --brand: #5f67d8;
-    --brand-foreground: oklch(0.985 0 0);
+    --brand-foreground: #ffffff;
     --accent-brand: color-mix(in oklch, var(--brand) 10%, var(--background));
     --accent-brand-strong: color-mix(in oklch, var(--brand) 16%, var(--background));
     --accent-brand-text: color-mix(in oklch, var(--brand) 85%, var(--foreground));
-    /* User avatar identity chrome — pinned to the brand-default indigo and
+    /* User avatar identity chrome — pinned to the unified brand indigo and
        deliberately outside the accent family (presets and accent overrides
-       never write these names), so the avatar stays Lynse blue under
-       Linear/Notion/custom accents and in dark mode (whose canonical accent
-       is gold). Tints re-derive per mode in .dark. */
+       never write these names), so the avatar stays Lynse indigo under
+       Linear/Notion/custom accents. Tints re-derive per mode in .dark. */
     --avatar-brand: #5f67d8;
     --avatar-brand-text: color-mix(in oklch, var(--avatar-brand) 85%, var(--foreground));
     /* Brand-derived indigo gradient. chart-1 equals brand
@@ -185,14 +210,14 @@
     --graph-edge-active: var(--graph-highlight);
     --graph-label: var(--muted-foreground);
     --graph-label-active: var(--foreground);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.963 0 0);                       /* ≈#f5f5f5, ZCode/Codex-style rail grey — a step darker than the white content surfaces */
-    --sidebar-foreground: oklch(0.245 0.006 285.8);
+    --radius: 0.75rem;
+    --sidebar: #f4f4f6;                                /* magpie-style rail — sits on the canvas grey, separation via border */
+    --sidebar-foreground: #0d253d;
     --sidebar-primary: #5f67d8;
-    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: color-mix(in oklch, var(--brand) 9%, var(--sidebar));
     --sidebar-accent-foreground: color-mix(in oklch, var(--brand) 82%, var(--foreground));
-    --sidebar-border: oklch(0.94 0.003 285.8);         /* ≈#ebebed */
+    --sidebar-border: #e3e3e8;                         /* magpie hairline */
     --sidebar-ring: #5f67d8;
     --success: oklch(0.55 0.16 145);
     --success-foreground: oklch(0.985 0 0);
@@ -233,51 +258,53 @@
 
 .dark {
     --shadow-input: 0 10px 35px rgb(0 0 0 / 28%);
-    /* Soft charcoal canvas + warm gold accents. Lifted off pure black so the
-       window reads as a dark grey surface rather than a void; the surface
-       hierarchy (canvas < sidebar < card < popover < input) keeps the original
-       steps, just one notch lighter across the board. */
-    --background: #17181b;
-    --foreground: #f5f3ee;
-    --card: #1e1f23;
-    --card-foreground: #f5f3ee;
-    --popover: #232429;
-    --popover-foreground: #f5f3ee;
-    --primary: #e0b15c;
-    --primary-foreground: #15110a;
-    --secondary: #26272c;
-    --secondary-foreground: #e8e6e0;
-    --muted: #26272c;
-    --muted-foreground: #a8a39a;
-    --accent: rgba(255, 255, 255, 0.06);
-    --accent-foreground: #f5f3ee;
+    /* Mercury night canvas — an ink-violet dark world. Surfaces lift by one
+       colour step instead of shadows (sidebar < background #171721 < card
+       #1e1e2a < popover < input); text runs pale lavender-white (#ededf3)
+       with fog (#c3c3cc) as the secondary voice and slate-tinted hairlines.
+       The unified indigo accent (#5f67d8) is the single saturated action
+       colour; periwinkle (#9cb4e8) carries translucent fills and brand text. */
+    --background: #171721;
+    --foreground: #ededf3;
+    --card: #1e1e2a;
+    --card-foreground: #ededf3;
+    --popover: #232332;
+    --popover-foreground: #ededf3;
+    --primary: #5f67d8;
+    --primary-foreground: #ffffff;
+    --secondary: #262634;
+    --secondary-foreground: #e4e4ee;
+    --muted: #262634;
+    --muted-foreground: #c3c3cc;
+    --accent: rgb(156 180 232 / 10%);
+    --accent-foreground: #ededf3;
     --destructive: #ff453a;
     --destructive-foreground: #ffffff;
-    --border: rgb(255 255 255 / 9%);
-    --input: #2c2d33;
-    --ring: #e0b15c;
+    --border: rgb(112 112 125 / 28%);
+    --input: #2d2d3b;
+    --ring: #5f67d8;
     --stroke-primary: rgb(255 255 255 / 20%);
     --stroke-secondary: rgb(255 255 255 / 14%);
     --stroke-tertiary: rgb(255 255 255 / 9%);
     --stroke-quaternary: rgb(255 255 255 / 6%);
-    --chart-1: #f3d08a;
-    --chart-2: #e0b15c;
-    --chart-3: #c89438;
-    --chart-4: #a8792b;
-    --chart-5: #876020;
-    --sidebar: #0a0b0d;
-    --sidebar-foreground: #f5f3ee;
-    --sidebar-primary: #e0b15c;
-    --sidebar-primary-foreground: #15110a;
-    --sidebar-accent: rgb(224 177 92 / 11%);
-    --sidebar-accent-foreground: #f3d08a;
-    --sidebar-border: rgb(255 255 255 / 9%);
-    --sidebar-ring: #e0b15c;
-    --brand: #e0b15c;
-    --brand-foreground: #15110a;
-    --accent-brand: rgb(224 177 92 / 10%);
-    --accent-brand-strong: rgb(224 177 92 / 16%);
-    --accent-brand-text: #f3d08a;
+    --chart-1: #5f67d8;
+    --chart-2: #767cdc;
+    --chart-3: #8c92e1;
+    --chart-4: #a3a7e5;
+    --chart-5: #babde9;
+    --sidebar: #101019;
+    --sidebar-foreground: #ededf3;
+    --sidebar-primary: #5f67d8;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: rgb(95 103 216 / 11%);
+    --sidebar-accent-foreground: #9cb4e8;
+    --sidebar-border: rgb(112 112 125 / 28%);
+    --sidebar-ring: #5f67d8;
+    --brand: #5f67d8;
+    --brand-foreground: #ffffff;
+    --accent-brand: rgb(95 103 216 / 10%);
+    --accent-brand-strong: rgb(95 103 216 / 16%);
+    --accent-brand-text: #9cb4e8;
     /* Avatar stays brand-default indigo in dark (see :root) — the text tint
        re-mixes against the dark foreground for readability. Derived values
        don't re-resolve across token blocks, hence the explicit repeat. */
@@ -286,8 +313,8 @@
     --success-foreground: #ffffff;
     --warning: #ff9f0a;
     --warning-text: oklch(0.879 0.169 85);
-    --info: #e0b15c;
-    --waveform-active: #e0b15c;
+    --info: #5f67d8;
+    --waveform-active: #5f67d8;
     --scrollbar-thumb: rgb(255 255 255 / 8%);
     --scrollbar-thumb-hover: rgb(255 255 255 / 18%);
     --scrollbar-track: transparent;

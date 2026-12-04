@@ -48,8 +48,8 @@ export const CANONICAL_COLORS: Record<
   ThemeModeBucket,
   { accent: string; background: string; foreground: string }
 > = {
-  light: { accent: "#5f67d8", background: "#fafafa", foreground: "#202023" },
-  dark: { accent: "#e0b15c", background: "#17181b", foreground: "#f5f3ee" },
+  light: { accent: "#5f67d8", background: "#f4f4f6", foreground: "#0d253d" },
+  dark: { accent: "#5f67d8", background: "#171721", foreground: "#ededf3" },
 };
 
 export interface AppThemePreset {

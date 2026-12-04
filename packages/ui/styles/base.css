@@ -383,6 +383,19 @@
      * Native CSS text-autospace (Chrome 119+, Electron recent versions).
      * Progressive enhancement: browsers that don't support it simply ignore the rule. */
     text-autospace: ideograph-alpha ideograph-numeric;
+    /* Tabular figures app-wide (magpie-style): durations, counts, timestamps and
+     * versions line up in lists and tables without per-component utilities.
+     * Prose digits read slightly wider; that trade is accepted for quiet columns. */
+    font-variant-numeric: tabular-nums;
+  }
+  /* Chinese rides one half-step up: CJK glyphs render denser than Latin, so the
+     13px magpie baseline reads tight in zh. Utilities resolve --text-sm at
+     runtime, so this lang-scoped bump reaches every text-sm; the 1.4 line-height
+     is unitless and scales with it. <html lang> is kept in step with the active
+     locale by packages/core/i18n syncDocumentLang (and pre-paint by the boot
+     snippet). */
+  html:lang(zh) {
+    --text-sm: 0.84375rem; /* 13.5px */
   }
 
   @media (max-width: 767px), (pointer: coarse) {

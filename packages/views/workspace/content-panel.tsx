@@ -10,7 +10,6 @@ import {
   MessageSquare,
   List,
   MoreHorizontal,
-  Network,
   X,
   Plus,
   RefreshCw,
@@ -34,7 +33,7 @@ import { TAB_BAR_HEIGHT } from "./layout-constants";
 import { api } from "@lynse/core/api/client";
 import type { MeetingNotes } from "@lynse/core/api";
 import { emitPluginEvent } from "../plugins";
-import { MindMapPanel } from "./mind-map-panel";
+import { MindMapDialog } from "./mind-map-dialog";
 import { SummaryMarkdownEditor } from "./summary-editor";
 import { DockedMarkdownToolbar } from "./center-panel/docked-toolbar";
 import { DeleteConfirmDialog } from "./delete-confirm-dialog";
@@ -877,7 +876,44 @@ export function ContentPanel() {
   }, [refreshLocalQueries, selectedItemId]);
 
   // Post-render: replace <img> src with blob URLs for authenticated image loading
-  const contentPreviewRef = useRef<HTMLDivElement>(null);
+  const contentPreviewRef = useRef<HTMLDivElement | null>(null);
+  // Any content image — the note-embedded mind map in particular — opens the
+  // full-view dialog. The container mounts only after a file is selected, so
+  // bind via callback ref instead of a mount effect; capture phase keeps
+  // child handlers (Milkdown, marks) from swallowing the click.
+  const [mindMapMarkdown, setMindMapMarkdown] = useState<string | null>(null);
+  const handleContentImageClick = useCallback((event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
+    const img = target?.closest("img");
+    if (!img) return;
+    // Editable Milkdown summaries host the mind map image too — open the
+    // dialog there as well, but let the editor keep its native click so the
+    // image node stays selectable (backspace still removes it after closing).
+    if (!target?.closest('.ProseMirror[contenteditable="true"]')) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    // Mobile parity: the mind map IS the note markdown rendered by markmap.
+    // Prefer the summary the image lives in, then the outline.
+    const summaryIdx = contentTab.startsWith("summary-") ? Number.parseInt(contentTab.slice(8), 10) : -1;
+    const summaryText = summaryIdx >= 0 ? visibleConclusionTexts[summaryIdx]?.text : undefined;
+    const source = summaryText ?? outlineBody ?? visibleConclusionTexts[0]?.text ?? "";
+    // Embedded images (the static mind map PNG included) carry no tree info.
+    const cleaned = source
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/<img[^>]*>/gi, "")
+      .trim();
+    setMindMapMarkdown(cleaned || null);
+  }, [contentTab, visibleConclusionTexts, outlineBody]);
+  const bindContentPreviewRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      const prev = contentPreviewRef.current;
+      if (prev && prev !== node) prev.removeEventListener("click", handleContentImageClick, true);
+      contentPreviewRef.current = node;
+      if (node) node.addEventListener("click", handleContentImageClick, true);
+    },
+    [handleContentImageClick],
+  );
   useEffect(() => {
     const root = contentPreviewRef.current;
     if (!root) return;
@@ -1243,13 +1279,6 @@ export function ContentPanel() {
             <Clock className="size-3.5" />
             <span>{t("workspace.chapters")}</span>
           </TabButton>
-          <TabButton
-            active={contentTab === "mindmap"}
-            onClick={() => setContentTab("mindmap")}
-          >
-            <Network className="size-3.5" />
-            <span>{t("workspace.mindmap")}</span>
-          </TabButton>
           {liveNotes && (
             <TabButton
               active={contentTab === "notes"}
@@ -1509,7 +1538,7 @@ export function ContentPanel() {
                   must stretch to the panel bottom — otherwise the pill rests in
                   flow right after the last paragraph instead of docking above
                   the disclaimer strip. */}
-              <div ref={contentPreviewRef} className={`content-preview mt-2 flex-1 min-h-0 ${contentTab === "transcription" || contentTab === "chapters" ? "lyse-transcription-preview flex flex-col flex-1 min-h-0" : contentTab.startsWith("summary-") || contentTab.startsWith("note-") ? "flex flex-col" : ""}`}>
+              <div ref={bindContentPreviewRef} className={`content-preview mt-2 flex-1 min-h-0 ${contentTab === "transcription" || contentTab === "chapters" ? "lyse-transcription-preview flex flex-col flex-1 min-h-0" : contentTab.startsWith("summary-") || contentTab.startsWith("note-") ? "flex flex-col" : ""}`}>
                 {/* Keyed by the resummary lifecycle: leaving the pending state
                     remounts this box and replays its entrance fade on the fresh
                     content instead of hard-swapping. While a replace regenerates
@@ -1570,16 +1599,6 @@ export function ContentPanel() {
                       ) : (
                         <NoContentState label={t("workspace.no_outline")} />
                       )
-                    )}
-
-                    {/* Interactive mind map: the pipeline's self-contained HTML
-                        document in a sandboxed iframe (mobile-parity, #18). */}
-                    {contentTab === "mindmap" && (
-                      <MindMapPanel
-                        fileId={selectedItemId}
-                        isLocal={isLocalSelectedItem}
-                        teamId={files?.find((file) => file.id === selectedItemId)?.teamId}
-                      />
                     )}
 
                     {(contentTab === "transcription" || contentTab === "chapters" || contentTab === "notes") && (
@@ -1945,6 +1964,11 @@ export function ContentPanel() {
         onOpenChange={(open) => {
           if (!open) setPendingDeleteSummary(null);
         }}
+      />
+
+      <MindMapDialog
+        markdown={mindMapMarkdown}
+        onClose={() => setMindMapMarkdown(null)}
       />
     </div>
   );

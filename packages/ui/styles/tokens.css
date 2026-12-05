@@ -258,30 +258,30 @@
 
 .dark {
     --shadow-input: 0 10px 35px rgb(0 0 0 / 28%);
-    /* Mercury night canvas — an ink-violet dark world. Surfaces lift by one
-       colour step instead of shadows (sidebar < background #171721 < card
-       #1e1e2a < popover < input); text runs pale lavender-white (#ededf3)
-       with fog (#c3c3cc) as the secondary voice and slate-tinted hairlines.
-       The unified indigo accent (#5f67d8) is the single saturated action
-       colour; periwinkle (#9cb4e8) carries translucent fills and brand text. */
-    --background: #171721;
+    /* magpie dark family — neutral charcoal with a clear tonal lift per step
+       (sidebar < background #1a1a1e < card #232327 < popover < pill #2d2d33
+       < input) so cards separate from the canvas without shadows; hairlines
+       are solid #333339. Text stays pale lavender-white (#ededf3) and the
+       unified indigo accent (#5f67d8) + periwinkle (#9cb4e8) family from the
+       Mercury pass is retained as the single saturated action colour. */
+    --background: #1a1a1e;
     --foreground: #ededf3;
-    --card: #1e1e2a;
+    --card: #232327;
     --card-foreground: #ededf3;
-    --popover: #232332;
+    --popover: #26262b;
     --popover-foreground: #ededf3;
     --primary: #5f67d8;
     --primary-foreground: #ffffff;
-    --secondary: #262634;
-    --secondary-foreground: #e4e4ee;
-    --muted: #262634;
+    --secondary: #2d2d33;
+    --secondary-foreground: #e4e4ea;
+    --muted: #2d2d33;
     --muted-foreground: #c3c3cc;
-    --accent: rgb(156 180 232 / 10%);
+    --accent: rgb(255 255 255 / 8%);
     --accent-foreground: #ededf3;
     --destructive: #ff453a;
     --destructive-foreground: #ffffff;
-    --border: rgb(112 112 125 / 28%);
-    --input: #2d2d3b;
+    --border: #333339;
+    --input: #2d2d33;
     --ring: #5f67d8;
     --stroke-primary: rgb(255 255 255 / 20%);
     --stroke-secondary: rgb(255 255 255 / 14%);
@@ -292,13 +292,13 @@
     --chart-3: #8c92e1;
     --chart-4: #a3a7e5;
     --chart-5: #babde9;
-    --sidebar: #101019;
+    --sidebar: #141417;
     --sidebar-foreground: #ededf3;
     --sidebar-primary: #5f67d8;
     --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: rgb(95 103 216 / 11%);
     --sidebar-accent-foreground: #9cb4e8;
-    --sidebar-border: rgb(112 112 125 / 28%);
+    --sidebar-border: #333339;
     --sidebar-ring: #5f67d8;
     --brand: #5f67d8;
     --brand-foreground: #ffffff;

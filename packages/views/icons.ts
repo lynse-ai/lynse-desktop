@@ -258,6 +258,35 @@ export const MergeUp: LucideIcon = forwardRef<SVGSVGElement, LucideProps>(
   },
 );
 
+// magpie's plugins nav glyph (yetone/magpie navicons.js), kept verbatim: a
+// single puzzle piece with one knob and one notch, at their nav weight
+// (16-box path, 1.4 stroke). Strokes with currentColor, lucide-compatible.
+export const PuzzlePiece: LucideIcon = forwardRef<SVGSVGElement, LucideProps>(
+  function PuzzlePiece({ size = 24, className, ...props }, ref) {
+    const labelled = props["aria-label"] != null;
+    return createElement(
+      "svg",
+      {
+        ref,
+        width: size,
+        height: size,
+        viewBox: "0 0 16 16",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.4,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        className,
+        "aria-hidden": labelled ? undefined : true,
+        ...props,
+      },
+      createElement("path", {
+        d: "M6.5 3h3v2a1.2 1.2 0 0 0 2.4 0V3h1.1v10.5H3.5v-3.2h2a1.2 1.2 0 0 0 0-2.4h-2V3z",
+      }),
+    );
+  },
+);
+
 // Official WorkBuddy brand mark (workbuddy.cn), kept in full color. The
 // gradient/glow/clipped-badge structure needs nested <defs>, which lucide's
 // flat icon-node format cannot express, so this is a hand-rolled component

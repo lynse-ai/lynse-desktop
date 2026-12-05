@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { toast } from "sonner";
 import { Button } from "@lynse/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@lynse/ui/components/ui/card";
@@ -23,6 +23,7 @@ import {
 } from "../workspace/local-transcription";
 import { isMacDesktop } from "../layout/use-maximized";
 import { ChevronRight } from "../icons";
+import { MicrosoftMark, QwenMark, WHISPER_CPP_LOGO } from "./brand-marks";
 import { definePlugin, registerPlugin } from "./registry";
 import { useSttModels } from "./use-stt-models";
 import type { PluginManifest } from "./types";
@@ -55,6 +56,15 @@ export interface TranscriptionModelEntry {
   nameKey: string;
   descriptionKey: string;
   badges: Array<"recommended" | "diarization" | "voiceprint">;
+  /** Brand-monogram tile shown on plugin-center cards (magpie-style mark):
+   *  a short letter mark on a distinct gradient, one hue family per engine. */
+  mark?: { text: string; tileClassName: string };
+  /** Real brand logo when the engine has an official vector mark (Qwen,
+   *  Microsoft); takes precedence over `mark`. */
+  brandMark?: ComponentType<{ className?: string }>;
+  /** Wordmark-style logo as an image URI (whisper.cpp's wide wordmark);
+   *  takes precedence over everything and fills the whole tile. */
+  brandImageSrc?: string;
 }
 
 export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
@@ -65,6 +75,7 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
     nameKey: "plugins.models.funasr.name",
     descriptionKey: "plugins.models.funasr.description",
     badges: ["recommended"],
+    mark: { text: "F", tileClassName: "bg-gradient-to-br from-emerald-400 to-teal-600" },
   },
   {
     pluginId: "lynse.model.funasr-nano",
@@ -73,6 +84,7 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
     nameKey: "plugins.models.funasrNano.name",
     descriptionKey: "plugins.models.funasrNano.description",
     badges: [],
+    mark: { text: "F", tileClassName: "bg-gradient-to-br from-teal-300 to-cyan-500" },
   },
   {
     pluginId: "lynse.model.whisperx-latest",
@@ -81,6 +93,7 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
     nameKey: "plugins.models.whisperx.name",
     descriptionKey: "plugins.models.whisperx.description",
     badges: ["recommended", "diarization"],
+    mark: { text: "WX", tileClassName: "bg-gradient-to-br from-sky-400 to-indigo-500" },
   },
   {
     pluginId: "lynse.model.qwen3-asr-1.7b-8bit",
@@ -89,6 +102,8 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
     nameKey: "plugins.models.qwen3Large.name",
     descriptionKey: "plugins.models.qwen3Large.description",
     badges: [],
+    mark: { text: "Q", tileClassName: "bg-gradient-to-br from-violet-400 to-purple-600" },
+    brandMark: QwenMark,
   },
   {
     pluginId: "lynse.model.qwen3-asr-0.6b-4bit",
@@ -97,6 +112,8 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
     nameKey: "plugins.models.qwen3Small.name",
     descriptionKey: "plugins.models.qwen3Small.description",
     badges: [],
+    mark: { text: "Q", tileClassName: "bg-gradient-to-br from-fuchsia-400 to-violet-600" },
+    brandMark: QwenMark,
   },
   {
     pluginId: "lynse.model.vibevoice-bitnet-1.5b",
@@ -105,6 +122,8 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
     nameKey: "plugins.models.vibevoice.name",
     descriptionKey: "plugins.models.vibevoice.description",
     badges: ["recommended"],
+    mark: { text: "V", tileClassName: "bg-gradient-to-br from-amber-300 to-orange-500" },
+    brandMark: MicrosoftMark,
   },
   {
     pluginId: "lynse.model.whisper-large-v3-turbo-q5_0",
@@ -113,6 +132,8 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
     nameKey: "plugins.models.whisperTurbo.name",
     descriptionKey: "plugins.models.whisperTurbo.description",
     badges: ["recommended"],
+    mark: { text: "w", tileClassName: "bg-gradient-to-br from-slate-500 to-slate-700" },
+    brandImageSrc: WHISPER_CPP_LOGO,
   },
   {
     pluginId: "lynse.model.whisper-medium-q5_0",
@@ -121,6 +142,8 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
     nameKey: "plugins.models.whisperMedium.name",
     descriptionKey: "plugins.models.whisperMedium.description",
     badges: [],
+    mark: { text: "w", tileClassName: "bg-gradient-to-br from-slate-400 to-slate-600" },
+    brandImageSrc: WHISPER_CPP_LOGO,
   },
   {
     pluginId: "lynse.model.whisper-small-q5_1",
@@ -129,6 +152,8 @@ export const TRANSCRIPTION_MODEL_CATALOG: TranscriptionModelEntry[] = [
     nameKey: "plugins.models.whisperSmall.name",
     descriptionKey: "plugins.models.whisperSmall.description",
     badges: [],
+    mark: { text: "w", tileClassName: "bg-gradient-to-br from-slate-300 to-slate-500" },
+    brandImageSrc: WHISPER_CPP_LOGO,
   },
 ];
 

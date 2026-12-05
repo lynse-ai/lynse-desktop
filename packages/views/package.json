@@ -81,6 +81,8 @@
     "chrono-node": "^2.10.3",
     "jspdf": "^4.2.1",
     "lucide-react": "catalog:",
+    "markmap-lib": "^0.18.13",
+    "markmap-view": "^0.18.13",
     "modern-screenshot": "^4.7.0",
     "motion": "catalog:",
     "qrcode.react": "^4.2.0",

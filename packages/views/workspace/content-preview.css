@@ -300,11 +300,35 @@
   margin: 2.5em auto;
 }
 
+/* === Mind map (markmap) ===
+   The library injects hard-coded light values on the .markmap element —
+   invisible in the dark theme. Re-bind its variables to app tokens; the
+   higher-specificity descendant selector wins over the injected defaults
+   and flips automatically with .dark. */
+
+.mindmap-container .markmap {
+  --markmap-text-color: var(--foreground);
+  --markmap-code-bg: var(--muted);
+  --markmap-code-color: var(--muted-foreground);
+  --markmap-circle-open-bg: var(--background);
+  --markmap-highlight-bg: var(--accent);
+  --markmap-highlight-node-bg: color-mix(in oklab, var(--accent) 55%, transparent);
+  --markmap-table-border: 1px solid var(--border);
+  /* Match the app font instead of the library's thin 16px sans default. */
+  --markmap-font: inherit;
+}
+
 /* === Image === */
 
 .content-preview-inner img {
   max-width: 100%;
   border-radius: var(--radius-sm);
+}
+
+/* Content images — the note-embedded mind map in particular — open the
+   full-view dialog via a delegated capture listener on the content area. */
+.content-preview img {
+  cursor: zoom-in;
 }
 
 /* === Source tag (colored label for outline sections) === */

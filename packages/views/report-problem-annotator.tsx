@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { cn } from "@lynse/ui/lib/utils";
 import { useTranslation } from "@lynse/core/i18n/react";
 import { ArrowUpRight, Check, Copy, Eraser, Loader2, Minus, Pencil, Plus, Type, Undo, X } from "./icons";
+import { isMacDesktop } from "./layout/use-maximized";
 import type { StagedScreenshot } from "./diagnostics";
 
 type Tool = "pen" | "arrow" | "text" | "eraser";
@@ -560,7 +561,17 @@ export function ReportProblemAnnotator({
         </div>
       </div>
 
-      <p className="pointer-events-none absolute left-5 top-4 max-w-72 text-2xs leading-relaxed text-white/50">
+      {/* The hint sits in the backdrop band around the capture, but the band
+          is only as wide as the fit padding, so the text also crosses onto
+          the capture itself — the translucent chip keeps it legible over a
+          light (light-theme) screenshot. On macOS it starts past the traffic
+          lights, same 76px inset as the title bar. */}
+      <p
+        className={cn(
+          "pointer-events-none absolute top-4 max-w-72 rounded-lg bg-black/60 px-2.5 py-1.5 text-2xs leading-relaxed text-white/50 backdrop-blur-sm",
+          isMacDesktop ? "left-[76px]" : "left-5",
+        )}
+      >
         {t("settings.report_annotate_stage_hint")}
       </p>
 

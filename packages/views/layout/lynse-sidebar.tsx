@@ -38,7 +38,7 @@ import {
   BookOpen,
   MoreHorizontal,
   Pin,
-  Puzzle,
+  PuzzlePiece,
 } from "../icons";
 import { onOpenSettingsAt, onCloseSettings } from "../settings/settings-bus";
 
@@ -168,7 +168,7 @@ export function LynseSidebar() {
     {
       key: "plugins",
       label: t("nav.plugins"),
-      icon: Puzzle,
+      icon: PuzzlePiece,
       path: "/plugins",
     },
   ].filter((item) =>

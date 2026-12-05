@@ -49,7 +49,7 @@ export const CANONICAL_COLORS: Record<
   { accent: string; background: string; foreground: string }
 > = {
   light: { accent: "#5f67d8", background: "#f4f4f6", foreground: "#0d253d" },
-  dark: { accent: "#5f67d8", background: "#171721", foreground: "#ededf3" },
+  dark: { accent: "#5f67d8", background: "#1a1a1e", foreground: "#ededf3" },
 };
 
 export interface AppThemePreset {

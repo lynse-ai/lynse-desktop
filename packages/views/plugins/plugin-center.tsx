@@ -13,7 +13,8 @@ import { cn } from "@lynse/ui/lib/utils";
 import { useTranslation } from "@lynse/core/i18n/react";
 import { defaultStorage } from "@lynse/core/platform";
 import { openExternalUrl } from "../app-update";
-import { Captions, Download, Languages, Search, Sparkles, Speech } from "../icons";
+import { Captions, Download, Languages, Search, Sparkles, Speech, WorkBuddy } from "../icons";
+import { GoogleMark } from "./brand-marks";
 import { useNavigation } from "../navigation";
 import { openSettingsAt } from "../settings/settings-bus";
 import { getCustomModelsApi } from "../custom-models/types";
@@ -113,6 +114,35 @@ const APP_CATEGORY_KEYS: Record<PluginCategory, string> = {
   tool: "plugins.center.kind_tool",
 };
 
+/** Meta-row category chip tints, magpie-style per-kind coloring. */
+const CATEGORY_CHIP_TINTS: Record<PluginCategory, string> = {
+  transcription: "bg-primary/10 text-primary",
+  integration: "bg-sky-500/10 text-sky-500 dark:text-sky-300",
+  assistant: "bg-emerald-500/10 text-emerald-500 dark:text-emerald-300",
+  sync: "bg-amber-500/10 text-amber-500 dark:text-amber-300",
+  tool: "bg-violet-500/10 text-violet-500 dark:text-violet-300",
+};
+const SOURCE_OFFICIAL = "plugins.center.source_official";
+
+/** Real brand logos per plugin id (official vector marks); plugins without one
+ *  fall back to a category-tinted tile via PLUGIN_ICON_TINTS below. */
+const PLUGIN_BRAND_MARKS: Record<string, ComponentType<{ className?: string }>> = {
+  "lynse.gmail": GoogleMark,
+  "lynse.workbuddy": WorkBuddy,
+};
+/** Brand-tinted icon tiles (magpie-style): per-plugin overrides first, then a
+ *  category fallback so future plugins stay consistent without new code. */
+const PLUGIN_ICON_TINTS: Record<string, string> = {
+  "lynse.feishu-bot": "bg-sky-500/10 text-sky-500 dark:text-sky-300",
+};
+const CATEGORY_ICON_TINTS: Record<PluginCategory, string> = {
+  transcription: "bg-primary/10 text-primary",
+  integration: "bg-sky-500/10 text-sky-500 dark:text-sky-300",
+  assistant: "bg-emerald-500/10 text-emerald-500 dark:text-emerald-300",
+  sync: "bg-amber-500/10 text-amber-500 dark:text-amber-300",
+  tool: "bg-violet-500/10 text-violet-500 dark:text-violet-300",
+};
+
 function modelStatusOf(
   entry: TranscriptionModelEntry,
   models: ReturnType<typeof useSttModels>["models"],
@@ -207,10 +237,15 @@ export function PluginCenterPage() {
         const busy = modelBusyOf(entry, progress, downloadingLabel);
         return {
           id: entry.pluginId,
+          brandImageSrc: entry.brandImageSrc ?? null,
+          brandMark: entry.brandMark ?? null,
+          monogram: entry.mark ?? null,
           icon: Captions,
           name: t(entry.nameKey),
           description: t(entry.descriptionKey),
           categoryLabel: t("plugins.center.kind_model"),
+          categoryChipClassName: CATEGORY_CHIP_TINTS.transcription,
+          sourceLabel: t(SOURCE_OFFICIAL),
           badges: entry.badges.map((badge) => t(`plugins.models.badge_${badge}`)),
           sizeLabel: status.sizeLabel,
           statusLabel: status.installed && !busy ? t("settings.stt_status_installed") : null,
@@ -218,8 +253,9 @@ export function PluginCenterPage() {
           action: status.installed
             ? null
             : {
-                label: t("settings.stt_download_model"),
-                variant: "default" as const,
+                label: t("plugins.center.action_download"),
+                variant: "outline" as const,
+                withDownloadIcon: true,
                 onAction: () => void download(entry.engine, entry.modelId),
               },
           onOpen: () => {
@@ -246,15 +282,21 @@ export function PluginCenterPage() {
         const override = catalogOverrideFor(catalog, manifest.id);
         return {
           id: manifest.id,
+          brandMark: PLUGIN_BRAND_MARKS[manifest.id] ?? null,
+          iconTintClassName:
+            PLUGIN_ICON_TINTS[manifest.id] ?? CATEGORY_ICON_TINTS[manifest.category],
           icon: manifest.icon,
           name: override?.name ?? t(manifest.nameKey),
           description: override?.description ?? t(manifest.descriptionKey),
           categoryLabel: t(APP_CATEGORY_KEYS[manifest.category]),
+          categoryChipClassName: CATEGORY_CHIP_TINTS[manifest.category],
+          sourceLabel: t(SOURCE_OFFICIAL),
           statusLabel: enabled ? t("plugins.status.enabled") : null,
           action: !entry
             ? {
                 label: t("plugins.action.install"),
-                variant: "default" as const,
+                variant: "outline" as const,
+                withDownloadIcon: true,
                 onAction: () => {
                   void manifest.lifecycle?.onInstall?.();
                   store.getState().install(manifest.id);
@@ -263,7 +305,7 @@ export function PluginCenterPage() {
             : !enabled
               ? {
                   label: t("plugins.action.enable"),
-                  variant: "default" as const,
+                  variant: "outline" as const,
                   onAction: () => {
                     void manifest.lifecycle?.onEnable?.();
                     store.getState().enable(manifest.id);
@@ -301,9 +343,11 @@ export function PluginCenterPage() {
       .map((capability) => ({
         id: capability.id,
         icon: capability.icon,
-        name: t(capability.nameKey),
-        description: t(capability.descriptionKey),
-        categoryLabel: t("plugins.center.kind_builtin"),
+          name: t(capability.nameKey),
+          description: t(capability.descriptionKey),
+          categoryLabel: t("plugins.center.kind_builtin"),
+          categoryChipClassName: "bg-muted text-muted-foreground",
+          sourceLabel: t(SOURCE_OFFICIAL),
         action: {
           label: t("plugins.center.action_settings"),
           variant: "outline" as const,
@@ -467,6 +511,7 @@ export function PluginCenterPage() {
                     ) : (
                       <Button
                         size="sm"
+                        variant="outline"
                         className="h-7 text-xs"
                         onClick={() => void download(detailModel.engine, detailModel.modelId)}
                       >
@@ -497,6 +542,7 @@ export function PluginCenterPage() {
                   {!detailAppEntry && (
                     <Button
                       size="sm"
+                      variant="outline"
                       className="h-7 text-xs"
                       onClick={() => {
                         void detailApp.lifecycle?.onInstall?.();
@@ -509,6 +555,7 @@ export function PluginCenterPage() {
                   {detailAppEntry && !detailAppEnabled && (
                     <Button
                       size="sm"
+                      variant="outline"
                       className="h-7 text-xs"
                       onClick={() => {
                         void detailApp.lifecycle?.onEnable?.();

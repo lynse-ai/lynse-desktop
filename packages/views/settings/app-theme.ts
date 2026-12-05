@@ -28,8 +28,7 @@ export type AppThemePresetId =
   | "gruvbox"
   | "linear"
   | "lobster"
-  | "notion"
-  | "oscurange";
+  | "notion";
 
 export interface AppThemeState {
   preset: AppThemePresetId;
@@ -94,7 +93,6 @@ const PRESET_PAIRS: Array<[
   ["linear", { accent: "#5e6ad2", background: "#fcfcfd", foreground: "#1b1b1b" }, { accent: "#5e6ad2", background: "#08090a", foreground: "#f7f8f8" }],
   ["lobster", { accent: "#e8425a", background: "#fff5f4", foreground: "#44121a" }, { accent: "#ff6b81", background: "#231014", foreground: "#ffe8ea" }],
   ["notion", { accent: "#2383e2", background: "#ffffff", foreground: "#37352f" }, { accent: "#2383e2", background: "#191919", foreground: "#d4d4d4" }],
-  ["oscurange", { accent: "#ff8a3d", background: "#141210", foreground: "#f4ede7" }, { accent: "#ffa060", background: "#0e0d0b", foreground: "#f4ede7" }],
 ];
 
 const APP_THEME_PRESETS: AppThemePreset[] = PRESET_PAIRS.flatMap(([id, light, dark]) => [
@@ -126,7 +124,6 @@ const THEME_DISPLAY_NAMES: Record<AppThemePresetId, string> = {
   linear: "Linear",
   lobster: "Lobster",
   notion: "Notion",
-  oscurange: "Oscurange",
 };
 
 export function getAppThemePresetName(id: AppThemePresetId): string {

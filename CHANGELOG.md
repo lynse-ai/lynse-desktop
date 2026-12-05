@@ -17,7 +17,42 @@
 >
 > The 1.3.0 numbering was retired on 2026-11-04 before the updater channel ever
 > advertised it (its manifest mirror failed and the rollout was cancelled), so
-> that work plus the todo card redesign shipped together as 1.2.7.
+> that work plus the todo card redesign shipped together as 1.2.7. The number
+> returned to service with the 2026-12-05 release below.
+
+## 1.3.0 (2026-12-05)
+
+### New Features
+
+- Plugin Center: added a unified Plugin Center page where plugin management and offline transcription models live in one place, with refreshed plugin cards, brand marks, and a sidebar entry.
+- Interactive mind map: the meeting mind map now embeds as a static image in the note panel; clicking it opens an interactive viewer of the full map with expand/collapse and zoom controls.
+- Chat HTML report preview: HTML report cards attached to AI replies can now be opened in a dedicated sandboxed preview window.
+- Smarter quick prompts: the quick prompt suggestions on the chat page are now delivered by the backend and can run the matching skill with one click.
+
+### Improvements
+
+- Dark theme polish: rebalanced dark-mode surface colors across the app for better contrast and consistency, especially in the Plugin Center and the mind map panel.
+- Typography consistency: unified typography tokens shared by the Plugin Center and related settings surfaces.
+
+### Fixed
+
+- Removed the broken Oscurange theme: its light-mode palette was mistakenly authored as a dark palette, which rendered white text on white cards and made the interface unreadable in light mode.
+
+### 新功能
+
+- 插件中心：新增统一的插件中心页面，插件管理与离线转写模型集中一处，插件卡片、品牌标识与侧栏入口全面翻新。
+- 交互式思维导图：会议思维导图在笔记面板内嵌为静态图片，点击图片即可打开交互式查看器浏览完整导图，支持展开/收起与缩放。
+- 聊天 HTML 报告预览：AI 回复附带的 HTML 报告卡片支持在独立的沙盒预览窗口中打开查看。
+- 更智能的快捷输入：聊天页快捷输入推荐改为由服务端下发，可一键运行对应的技能。
+
+### 改进
+
+- 暗色主题打磨：重新平衡全应用暗色模式的表面配色，对比度与一致性更佳，插件中心与思维导图面板尤为明显。
+- 排版一致性：统一排版字号令牌，插件中心与相关设置界面共用同一体系。
+
+### 错误修复
+
+- 移除异常的 Oscurange 主题：其浅色模式色板误用了深色配色，导致浅色模式下白底白字、界面不可读。
 
 ## 1.2.20 (2026-12-03)
 

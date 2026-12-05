@@ -125,7 +125,7 @@ function renderWindow(kind: string | null) {
     case "html-preview": return <HtmlPreviewWindow />;
     default: {
       const desktop = (window as Window & { desktopAPI?: DesktopApi }).desktopAPI;
-      const appVersion = desktop?.appInfo?.version ?? "1.2.20";
+      const appVersion = desktop?.appInfo?.version ?? "1.3.0";
       const isMac = /Macintosh|Mac OS/i.test(navigator.userAgent);
       const isWin = /Windows/i.test(navigator.userAgent);
       const os = isMac ? "macos" : isWin ? "windows" : "other";

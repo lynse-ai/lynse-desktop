@@ -35,6 +35,8 @@ import type { MeetingNotes } from "@lynse/core/api";
 import { emitPluginEvent } from "../plugins";
 import { MindMapDialog } from "./mind-map-dialog";
 import { SummaryMarkdownEditor } from "./summary-editor";
+import { ImageLightbox } from "../image-lightbox";
+import { applyOssThumbnail, isMindMapImage, originalImageUrlFromSrc, rewriteHtmlImageThumbnails } from "./content-images";
 import { DockedMarkdownToolbar } from "./center-panel/docked-toolbar";
 import { DeleteConfirmDialog } from "./delete-confirm-dialog";
 import { TaskState, type TaskRecoveryAction } from "./task-state";
@@ -877,33 +879,52 @@ export function ContentPanel() {
 
   // Post-render: replace <img> src with blob URLs for authenticated image loading
   const contentPreviewRef = useRef<HTMLDivElement | null>(null);
-  // Any content image — the note-embedded mind map in particular — opens the
-  // full-view dialog. The container mounts only after a file is selected, so
-  // bind via callback ref instead of a mount effect; capture phase keeps
-  // child handlers (Milkdown, marks) from swallowing the click.
+  // Content images route by kind: the note-embedded mind map PNG opens the
+  // full-view markmap dialog, every other image (recording mark photos,
+  // pasted screenshots) opens the zoomable lightbox on its original. The
+  // container mounts only after a file is selected, so bind via callback ref
+  // instead of a mount effect; capture phase keeps child handlers (Milkdown,
+  // marks) from swallowing the click.
   const [mindMapMarkdown, setMindMapMarkdown] = useState<string | null>(null);
+  const [imageLightbox, setImageLightbox] = useState<{ src: string; alt: string } | null>(null);
   const handleContentImageClick = useCallback((event: MouseEvent) => {
     const target = event.target as HTMLElement | null;
     const img = target?.closest("img");
     if (!img) return;
-    // Editable Milkdown summaries host the mind map image too — open the
-    // dialog there as well, but let the editor keep its native click so the
-    // image node stays selectable (backspace still removes it after closing).
+    if (isMindMapImage(img)) {
+      // Editable Milkdown summaries host the mind map image too — open the
+      // dialog there as well, but let the editor keep its native click so the
+      // image node stays selectable (backspace still removes it after closing).
+      if (!target?.closest('.ProseMirror[contenteditable="true"]')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      // Mobile parity: the mind map IS the note markdown rendered by markmap.
+      // Prefer the summary the image lives in, then the outline.
+      const summaryIdx = contentTab.startsWith("summary-") ? Number.parseInt(contentTab.slice(8), 10) : -1;
+      const summaryText = summaryIdx >= 0 ? visibleConclusionTexts[summaryIdx]?.text : undefined;
+      const source = summaryText ?? outlineBody ?? visibleConclusionTexts[0]?.text ?? "";
+      // Embedded images (the static mind map PNG included) carry no tree info.
+      const cleaned = source
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+        .replace(/<img[^>]*>/gi, "")
+        .trim();
+      setMindMapMarkdown(cleaned || null);
+      return;
+    }
+    // Regular content image — open the original behind what the img shows:
+    // while the thumbnail is up that is its directive-free URL (the full-size
+    // OSS photo, downloaded only now); after the load-error fallback swapped
+    // the untouched original in, the src already is the original. Same editor
+    // caveat as above: keep Milkdown's native click.
     if (!target?.closest('.ProseMirror[contenteditable="true"]')) {
       event.preventDefault();
       event.stopPropagation();
     }
-    // Mobile parity: the mind map IS the note markdown rendered by markmap.
-    // Prefer the summary the image lives in, then the outline.
-    const summaryIdx = contentTab.startsWith("summary-") ? Number.parseInt(contentTab.slice(8), 10) : -1;
-    const summaryText = summaryIdx >= 0 ? visibleConclusionTexts[summaryIdx]?.text : undefined;
-    const source = summaryText ?? outlineBody ?? visibleConclusionTexts[0]?.text ?? "";
-    // Embedded images (the static mind map PNG included) carry no tree info.
-    const cleaned = source
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-      .replace(/<img[^>]*>/gi, "")
-      .trim();
-    setMindMapMarkdown(cleaned || null);
+    const currentSrc = img.getAttribute("src") ?? "";
+    const src = originalImageUrlFromSrc(currentSrc) ?? currentSrc;
+    if (!src) return;
+    setImageLightbox({ src, alt: img.getAttribute("alt") || "" });
   }, [contentTab, visibleConclusionTexts, outlineBody]);
   const bindContentPreviewRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -934,7 +955,11 @@ export function ContentPanel() {
       } else if (src.startsWith("/")) {
         proxyUrl = API_PROXY_PREFIX + src;
       } else {
+        // Remote image: make sure it shows a server-resized thumbnail and
+        // has the load-error fallback wired. Markup rewritten before render
+        // already points at the thumbnail; this catches the rest.
         delete img.dataset.proxying;
+        applyOssThumbnail(img, src);
         continue;
       }
 
@@ -1582,7 +1607,7 @@ export function ContentPanel() {
                         sourceViewVisible ? (
                           <SourceView code={outlineRaw ?? outlineBody} language="html" />
                         ) : (
-                          <div className="content-preview-inner" dangerouslySetInnerHTML={{ __html: wrapCjkSpacing(outlineBody) }} />
+                          <div className="content-preview-inner" dangerouslySetInnerHTML={{ __html: wrapCjkSpacing(rewriteHtmlImageThumbnails(outlineBody)) }} />
                         )
                       ) : localTranscriptionActive ? (
                         /* An outline cannot exist before the transcript does, so
@@ -1853,7 +1878,7 @@ export function ContentPanel() {
                         return (
                           <>
                             {scopedStyles && <style dangerouslySetInnerHTML={{ __html: scopedStyles }} />}
-                            <div className="content-preview-inner" dangerouslySetInnerHTML={{ __html: wrapCjkSpacing(content) }} />
+                            <div className="content-preview-inner" dangerouslySetInnerHTML={{ __html: wrapCjkSpacing(rewriteHtmlImageThumbnails(content)) }} />
                           </>
                         );
                       })() : (
@@ -1970,6 +1995,14 @@ export function ContentPanel() {
         markdown={mindMapMarkdown}
         onClose={() => setMindMapMarkdown(null)}
       />
+
+      {imageLightbox && (
+        <ImageLightbox
+          src={imageLightbox.src}
+          alt={imageLightbox.alt}
+          onClose={() => setImageLightbox(null)}
+        />
+      )}
     </div>
   );
 }

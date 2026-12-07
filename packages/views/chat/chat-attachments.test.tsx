@@ -80,32 +80,32 @@ describe("ChatAttachments", () => {
 
     fireEvent.click(screen.getByRole("img", { name: "灵光记图文总结.png" }));
 
-    const level = screen.getByTestId("chat-image-zoom-level");
+    const level = screen.getByTestId("image-zoom-level");
     expect(level.textContent).toBe("100%");
 
     // Windows-Photos style magnifier buttons step in and out.
-    fireEvent.click(screen.getByTestId("chat-image-zoom-in"));
+    fireEvent.click(screen.getByTestId("image-zoom-in"));
     expect(level.textContent).toBe("125%");
 
     // Wheel zooms too (mouse wheel on Windows, two-finger scroll on Mac).
-    fireEvent.wheel(screen.getByTestId("chat-image-stage"), { deltaY: -120 });
+    fireEvent.wheel(screen.getByTestId("image-lightbox-stage"), { deltaY: -120 });
     expect(level.textContent).toBe("163%");
 
     // Keyboard +/- zooms and the fit button restores the default size.
     fireEvent.keyDown(window, { key: "-" });
     expect(level.textContent).toBe("130%");
-    fireEvent.click(screen.getByTestId("chat-image-zoom-reset"));
+    fireEvent.click(screen.getByTestId("image-zoom-reset"));
     expect(level.textContent).toBe("100%");
 
     // Zooming out floors at 25% and disables the zoom-out button.
     for (let i = 0; i < 10; i += 1) {
-      fireEvent.click(screen.getByTestId("chat-image-zoom-out"));
+      fireEvent.click(screen.getByTestId("image-zoom-out"));
     }
     expect(level.textContent).toBe("25%");
-    expect(screen.getByTestId("chat-image-zoom-out").hasAttribute("disabled")).toBe(true);
+    expect(screen.getByTestId("image-zoom-out").hasAttribute("disabled")).toBe(true);
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByTestId("chat-image-zoom-level")).toBeNull();
+    expect(screen.queryByTestId("image-zoom-level")).toBeNull();
   });
 
   it("saves downloads through the desktop bridge without the browser fetch fallback", async () => {

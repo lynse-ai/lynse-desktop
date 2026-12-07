@@ -13,6 +13,7 @@ import { gfm } from "@milkdown/kit/preset/gfm";
 
 import "@milkdown/kit/prose/view/style/prosemirror.css";
 import { cjkSpacingPlugin } from "./cjk-spacing";
+import { sanitizeContentImageUrls, wireThumbnailFallbacks } from "./content-images";
 
 interface MilkdownViewerProps {
   content: string;
@@ -33,7 +34,9 @@ export function MilkdownViewer({ content }: MilkdownViewerProps) {
     Editor.make()
       .config((ctx) => {
         ctx.set(rootCtx, root);
-        ctx.set(defaultValueCtx, content);
+        // Thumbnails only: OSS originals must not start downloading just to
+        // render the preview.
+        ctx.set(defaultValueCtx, sanitizeContentImageUrls(content));
         ctx.update(editorViewOptionsCtx, (prev) => ({
           ...prev,
           editable: () => false,
@@ -49,6 +52,7 @@ export function MilkdownViewer({ content }: MilkdownViewerProps) {
           return;
         }
         editorRef.current = editor;
+        wireThumbnailFallbacks(root);
       });
 
     return () => {

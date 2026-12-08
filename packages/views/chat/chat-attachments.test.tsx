@@ -2,7 +2,7 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ChatAttachments } from "./chat-attachments";
+import { ChatAttachments, downloadAttachment } from "./chat-attachments";
 
 const refreshMock = vi.hoisted(() => vi.fn());
 
@@ -488,5 +488,25 @@ describe("ChatAttachments", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(refreshMock).toHaveBeenCalledTimes(1);
     expect(container.querySelector("button")).toBeNull();
+  });
+
+  it("refuses to save an HTML fallback response as a PDF attachment", async () => {
+    const createObjectURL = vi.spyOn(URL, "createObjectURL");
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("<!doctype html><html><body>SPA</body></html>", {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await downloadAttachment("https://agent.example.com/api/attachments/bad/file", "weekly.pdf");
+
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalled();
+    createObjectURL.mockRestore();
+    open.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

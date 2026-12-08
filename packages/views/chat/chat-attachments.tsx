@@ -13,19 +13,20 @@ import { cn } from "@lynse/ui/lib/utils";
 import type { AttachmentDraft } from "./chat-attachment-upload";
 import { formatFileSize } from "./chat-attachment-upload";
 import type { ChatAttachment } from "../workspace/types";
-import { refreshAttachmentUrl } from "../workspace/chat-transport";
+import { refreshAttachmentUrl, resolveAttachmentUrl } from "../workspace/chat-transport";
 import { fetchWorkBuddyArtifact } from "@lynse/core/workbuddy";
 
 function attachmentKind(
   attachment: ChatAttachment,
 ): "image" | "pdf" | "html" | "markdown" | "file" {
+  const type = (attachment.type || "").toLowerCase();
   const value = attachment.name || attachment.url || attachment.downloadUrl || "";
-  if ((attachment.type || "").startsWith("image") || /\.(png|jpe?g|gif|webp)$/i.test(value)) {
+  if (type.startsWith("image") || type === "visual_png" || /\.(png|jpe?g|gif|webp)$/i.test(value)) {
     return "image";
   }
-  if (attachment.type === "pdf" || /\.pdf$/i.test(value)) return "pdf";
-  if (attachment.type === "html" || /\.html?$/i.test(value)) return "html";
-  if (attachment.type === "markdown" || /\.mdx?$/i.test(value)) return "markdown";
+  if (type === "pdf" || type === "report_pdf" || /\.pdf$/i.test(value)) return "pdf";
+  if (type === "html" || type === "html_report" || /\.html?$/i.test(value)) return "html";
+  if (type === "markdown" || /\.mdx?$/i.test(value)) return "markdown";
   return "file";
 }
 
@@ -51,10 +52,11 @@ type DesktopDownloadBridge = {
  * (see `attachment_save` in the shell).
  */
 async function loadAttachmentText(url: string): Promise<string> {
-  if (/^(blob:|data:)/.test(url)) return (await fetch(url)).text();
+  const resolved = resolveAttachmentUrl(url);
+  if (/^(blob:|data:)/.test(resolved)) return (await fetch(resolved)).text();
   const desktop = (window as Window & { desktopAPI?: DesktopDownloadBridge }).desktopAPI;
-  if (desktop?.attachment?.text) return desktop.attachment.text(url);
-  const response = await fetch(url, { mode: "cors" });
+  if (desktop?.attachment?.text) return desktop.attachment.text(resolved);
+  const response = await fetch(resolved, { mode: "cors" });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.text();
 }
@@ -72,16 +74,17 @@ export async function downloadAttachment(
   filename: string,
   savedMessage?: string,
 ): Promise<void> {
+  const resolvedUrl = resolveAttachmentUrl(url);
   const desktop = (window as Window & { desktopAPI?: DesktopDownloadBridge }).desktopAPI;
-  if (/^(blob:|data:)/.test(url) && desktop?.attachment?.saveBytes) {
-    const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  if (/^(blob:|data:)/.test(resolvedUrl) && desktop?.attachment?.saveBytes) {
+    const bytes = new Uint8Array(await (await fetch(resolvedUrl)).arrayBuffer());
     const saved = await desktop.attachment.saveBytes(Array.from(bytes), filename || "attachment");
     if (saved && savedMessage) toast.success(savedMessage);
     return;
   }
   if (desktop?.attachment?.save) {
     try {
-      const saved = await desktop.attachment.save(url, filename || "attachment");
+      const saved = await desktop.attachment.save(resolvedUrl, filename || "attachment");
       if (saved && savedMessage) toast.success(savedMessage);
       // Cancelled or saved — either way the web path must stay silent.
       return;
@@ -90,8 +93,13 @@ export async function downloadAttachment(
     }
   }
   try {
-    const response = await fetch(url, { mode: "cors" });
+    const response = await fetch(resolvedUrl, { mode: "cors" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const contentType = (response.headers?.get?.("content-type") ?? "").toLowerCase();
+    const expectsHtml = /\.html?$/i.test(filename || "");
+    if (!expectsHtml && contentType.includes("text/html")) {
+      throw new Error("Unexpected HTML response");
+    }
     const blob = await response.blob();
     const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -102,8 +110,8 @@ export async function downloadAttachment(
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
   } catch {
-    if (desktop?.openExternal) void desktop.openExternal(url);
-    else window.open(url, "_blank", "noopener,noreferrer");
+    if (desktop?.openExternal) void desktop.openExternal(resolvedUrl);
+    else window.open(resolvedUrl, "_blank", "noopener,noreferrer");
   }
 }
 
@@ -117,9 +125,11 @@ export async function downloadAttachment(
  */
 function useAttachmentUrls(attachment: ChatAttachment) {
   const [href, setHref] = useState(
-    attachment.downloadUrl || attachment.url || attachment.thumbnailUrl || "",
+    resolveAttachmentUrl(attachment.downloadUrl || attachment.url || attachment.thumbnailUrl || ""),
   );
-  const [imgSrc, setImgSrc] = useState(attachment.thumbnailUrl || attachment.url || href);
+  const [imgSrc, setImgSrc] = useState(
+    resolveAttachmentUrl(attachment.thumbnailUrl || attachment.url || "") || href,
+  );
   const attempted = useRef(false);
   const ownedUrl = useRef<string | null>(null);
   const generation = useRef(0);
@@ -127,13 +137,13 @@ function useAttachmentUrls(attachment: ChatAttachment) {
   useEffect(() => {
     generation.current += 1;
     attempted.current = false;
-    let url = attachment.downloadUrl || attachment.url || attachment.thumbnailUrl || "";
+    let url = resolveAttachmentUrl(attachment.downloadUrl || attachment.url || attachment.thumbnailUrl || "");
     if (attachment.text !== undefined) {
       url = URL.createObjectURL(new Blob([attachment.text], { type: "text/markdown;charset=utf-8" }));
       ownedUrl.current = url;
     }
     setHref(url);
-    setImgSrc(attachment.thumbnailUrl || url);
+    setImgSrc(resolveAttachmentUrl(attachment.thumbnailUrl) || url);
     return () => {
       generation.current += 1;
       if (ownedUrl.current) { URL.revokeObjectURL(ownedUrl.current); ownedUrl.current = null; }

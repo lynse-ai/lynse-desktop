@@ -4693,14 +4693,36 @@ async fn attachment_save(url: String, path: String) -> CommandResult<Value> {
         return Err("invalid target path".to_string());
     }
 
-    let bytes = reqwest::get(&url)
+    let response = reqwest::get(&url)
         .await
         .map_err(|error| format!("fetch attachment: {error}"))?
         .error_for_status()
-        .map_err(|error| format!("fetch attachment: {error}"))?
+        .map_err(|error| format!("fetch attachment: {error}"))?;
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let expects_html = target
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"));
+    if !expects_html && content_type.contains("text/html") {
+        return Err("unexpected HTML response while downloading attachment".to_string());
+    }
+    let bytes = response
         .bytes()
         .await
         .map_err(|error| format!("read attachment: {error}"))?;
+    if target
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+        && !bytes.starts_with(b"%PDF-")
+    {
+        return Err("downloaded attachment is not a valid PDF".to_string());
+    }
 
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|error| format!("create target dir: {error}"))?;

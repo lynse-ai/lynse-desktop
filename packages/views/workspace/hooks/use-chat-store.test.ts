@@ -334,6 +334,47 @@ describe("reasoning and tool activity", () => {
     expect(message.toolUses?.every((t) => t.state === "done")).toBe(true);
   });
 
+  it("closes live thinking when a tool starts and preserves tool summaries across updates", () => {
+    const { sendMessage } = store.getState();
+    sendMessage("inspect");
+    const run = fake.runs[0]!;
+
+    emit(run, { type: "thinking", delta: "Let me check" });
+    expect(store.getState().messages.at(-1)?.thinkingActive).toBe(true);
+
+    emit(run, {
+      type: "tool",
+      id: "tc-1",
+      name: "bash",
+      state: "running",
+      summary: "pnpm test",
+      input: '{"command":"pnpm test"}',
+    });
+    let message = store.getState().messages.at(-1)!;
+    expect(message.thinkingActive).toBe(false);
+    expect(message.toolUses).toEqual([
+      {
+        id: "tc-1",
+        name: "bash",
+        state: "running",
+        startedAt: expect.any(Number),
+        summary: "pnpm test",
+        input: '{"command":"pnpm test"}',
+      },
+    ]);
+
+    emit(run, { type: "tool", id: "tc-1", name: "bash", state: "done", output: "ok", durationMs: 420 });
+    message = store.getState().messages.at(-1)!;
+    expect(message.toolUses?.[0]).toMatchObject({
+      id: "tc-1",
+      state: "done",
+      summary: "pnpm test",
+      input: '{"command":"pnpm test"}',
+      output: "ok",
+      durationMs: 420,
+    });
+  });
+
   it("stores backend follow-up suggestions from the done frame", async () => {
     const { sendMessage } = store.getState();
     sendMessage("hello");
@@ -653,6 +694,55 @@ describe("meeting transcription refresh", () => {
       emit(run, { type: "error", message: "Failed" });
     }
     expect(queryClient.getQueryState(["file-transcription", "meeting-1"])?.isInvalidated).toBe(false);
+  });
+
+  it("refreshes folders, folder counts, files, and notes after organizer skill or folder-mutating turns", async () => {
+    queryClient.setQueryData(["folders"], []);
+    queryClient.setQueryData(["folder-counts"], {});
+    queryClient.setQueryData(["files", { page: 1 }], []);
+    queryClient.setQueryData(["notes", "2020-01-01T00:00:00"], []);
+
+    // Plain query without folder mutation leaves cached lists untouched.
+    store.getState().sendMessage("总结一下");
+    emit(fake.runs[0]!, { type: "done", text: "好的" });
+    fake.runs[0]!.cancel();
+    await vi.waitFor(() => expect(store.getState().workingConversationIds).toHaveLength(0));
+    expect(queryClient.getQueryState(["folders"])?.isInvalidated).toBe(false);
+
+    // Confirmation turn originating from lynse-meeting-organizer inherits skill and refreshes lists.
+    store.getState().sendMessage("[自动分组](skill://lynse-meeting-organizer) 请帮我整理分组");
+    const initial = fake.runs[1]!;
+    emit(initial, { type: "done", text: "请确认移动 3 个文件" });
+    emit(initial, {
+      type: "confirm",
+      confirm: {
+        question: "确认分组？",
+        options: [{ label: "确认", value: "confirm" }],
+        confirmToken: "org-tok",
+      },
+    });
+    initial.cancel();
+    await vi.waitFor(() => expect(store.getState().workingConversationIds).toHaveLength(0));
+
+    queryClient.setQueryData(["folders"], []);
+    queryClient.setQueryData(["folder-counts"], {});
+    queryClient.setQueryData(["files", { page: 1 }], []);
+    queryClient.setQueryData(["notes", "2020-01-01T00:00:00"], []);
+
+    store.getState().answerConfirm(store.getState().pendingConfirm!.messageId, "confirm");
+    await vi.waitFor(() => expect(fake.runs).toHaveLength(3));
+    const followUp = fake.runs[2]!;
+    expect(followUp.opts).toMatchObject({
+      query: "confirm",
+      confirmToken: "org-tok",
+      skill: "lynse-meeting-organizer",
+    });
+
+    emit(followUp, { type: "done", text: "已完成分组" });
+    expect(queryClient.getQueryState(["folders"])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(["folder-counts"])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(["files", { page: 1 }])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(["notes", "2020-01-01T00:00:00"])?.isInvalidated).toBe(true);
   });
 });
 

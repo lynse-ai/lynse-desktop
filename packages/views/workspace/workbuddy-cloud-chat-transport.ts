@@ -7,6 +7,7 @@ import {
 } from "@lynse/core/workbuddy";
 import type { ChatAttachment, ChatConfirm } from "./types";
 import type { ChatTransport, SendChatOptions } from "./chat-transport";
+import { extractToolDetails } from "./tool-details";
 
 function wt(key: string, fallback: string): string {
   return i18next.isInitialized ? i18next.t(key) : fallback;
@@ -265,10 +266,36 @@ export class WorkBuddyCloudChatTransport implements ChatTransport {
     if (update.sessionUpdate === "agent_message_chunk" && content.type === "text" && typeof content.text === "string") {
       this.text += content.text;
       this.emit({ type: "content", delta: content.text });
+    } else if (update.sessionUpdate === "agent_thought_chunk" && content.type === "text" && typeof content.text === "string") {
+      this.emit({ type: "thinking", delta: content.text });
     } else if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
       const id = typeof update.toolCallId === "string" ? update.toolCallId : undefined;
-      const name = typeof update.title === "string" ? update.title : wt("workbuddy.cloud_tool", "WorkBuddy 正在执行工具");
-      this.emit({ type: "tool", id, name, state: ["completed", "failed"].includes(String(update.status)) ? "done" : "running" });
+      const title = typeof update.title === "string" ? update.title : undefined;
+      const kind = typeof update.kind === "string" ? update.kind : undefined;
+      const rawToolName = typeof update.toolName === "string" ? update.toolName : undefined;
+      const name = rawToolName ?? title ?? kind ?? wt("workbuddy.cloud_tool", "WorkBuddy 正在执行工具");
+      const rawStatus = String(update.status ?? "");
+      const state = rawStatus === "completed" || rawStatus === "done"
+        ? "done"
+        : rawStatus === "failed" || rawStatus === "cancelled" || rawStatus === "error"
+          ? "error"
+          : "running";
+      const details = extractToolDetails({
+        name,
+        title,
+        rawInput: update.rawInput,
+        rawOutput: update.rawOutput,
+        locations: update.locations,
+        content: update.content,
+      });
+      this.emit({
+        type: "tool",
+        id,
+        name,
+        state,
+        ...(kind ? { kindHint: kind } : {}),
+        ...details,
+      });
     } else if (update.sessionUpdate === "plan" && Array.isArray(update.entries)) {
       const text = update.entries.map((value) => { const entry = object(value); return `- [${entry.status === "completed" ? "x" : " "}] ${String(entry.content ?? "")}`; }).join("\n");
       const id = `workbuddy:${this.taskInfo!.task_id}:plan`;

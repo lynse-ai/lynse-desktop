@@ -371,8 +371,8 @@ export interface FileCategoryCount {
   folderStats: FolderStatItem[];
 }
 
-/** One tool invocation announced during an assistant turn (ZCode-style
- * activity row: icon + label + running/done state). */
+/** One tool invocation announced during an assistant turn (T3 Code WorkLog style:
+ * icon + kind label + target summary + live/done/error state + expandable details). */
 export interface ChatToolUse {
   /** Backend tool-call id when provided; otherwise derived from the name. */
   id: string;
@@ -381,6 +381,16 @@ export interface ChatToolUse {
   state: "running" | "done" | "error";
   /** When the call was announced (drives the live "running Ns" elapsed). */
   startedAt?: number;
+  /** Server-reported duration in ms when available. */
+  durationMs?: number;
+  /** Concise target/parameter summary (e.g. file path, shell command, search query). */
+  summary?: string;
+  /** Formatted input arguments / command for expandable inspection. */
+  input?: string;
+  /** Formatted tool output / result snippet for expandable inspection. */
+  output?: string;
+  /** Optional normalized kind hint (e.g. ACP `kind`: "read", "execute", "edit"). */
+  kindHint?: string;
 }
 
 /**
@@ -410,6 +420,10 @@ export interface ChatMessage {
   thinkingStartedAt?: number;
   /** Tool calls announced during the turn, in call order. */
   toolUses?: ChatToolUse[];
+  /** When the turn settled (done / error / stopped); drives "Worked for Ns". */
+  completedAt?: number;
+  /** True when the user stopped this turn mid-flight. */
+  stopped?: boolean;
   /** Sources (meeting titles / ids) referenced by the answer. */
   sources?: string[];
   /** Follow-up questions suggested by the backend on the done frame. */
@@ -420,13 +434,10 @@ export interface ChatMessage {
   error?: boolean;
   /** Failure detail stored separately from any streamed answer. */
   errorMessage?: string;
-  /**
-   * Cloud file ids this turn referenced (@ mentions / the selected meeting).
-   * Kept on the user message so reply actions — e.g. filing an assistant
-   * reply as that note's summary — can still resolve the target file after
-   * a history reload.
-   */
+  /** Cloud file ids this turn referenced (@ mentions / the selected meeting). */
   fileIds?: string[];
+  /** Built-in skill slug for this turn (preserved across confirmation follow-ups). */
+  skill?: string;
   /** Structured confirmation prompt emitted by the assistant (a2UI-style). */
   confirm?: ChatConfirm;
   /** Human-handoff link; shown as a "contact support" button under the reply. */
@@ -578,7 +589,17 @@ export type ChatStreamEvent =
   /** Chain-of-thought delta; an empty delta closes the reasoning trace. */
   | { type: "thinking"; delta: string }
   /** Tool activity; `id` optional, `state` defaults to "running". */
-  | { type: "tool"; name: string; id?: string; state?: "running" | "done" | "error" }
+  | {
+      type: "tool";
+      name: string;
+      id?: string;
+      state?: "running" | "done" | "error";
+      summary?: string;
+      input?: string;
+      output?: string;
+      durationMs?: number;
+      kindHint?: string;
+    }
   | { type: "meta"; sources: string[]; attachments: ChatAttachment[]; connectionRequests?: ConnectorConnectionRequest[] }
   | {
       type: "done";

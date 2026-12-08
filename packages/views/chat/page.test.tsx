@@ -253,6 +253,44 @@ describe("ChatPage", () => {
     expect(screen.getByRole("status").textContent).toBe("chat.thinking_active");
   });
 
+  it("shows WorkLog summaries while running and folds them when the answer completes", () => {
+    const start = Date.now();
+    chat.messages = [{
+      id: "a1",
+      role: "assistant",
+      content: "",
+      timestamp: start,
+      toolUses: [
+        { id: "t1", name: "read", kindHint: "read", state: "done", summary: "views/chat/page.tsx" },
+        { id: "t2", name: "bash", kindHint: "execute", state: "running", summary: "pnpm test", startedAt: start },
+      ],
+    }];
+    chat.isLoading = true;
+    const view = render(<ChatPage />);
+    expect(screen.getByText("views/chat/page.tsx")).toBeTruthy();
+    expect(screen.getByText("pnpm test")).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText(/chat\.worked_for/)).toBeTruthy();
+
+    chat.messages = [{
+      id: "a1",
+      role: "assistant",
+      content: "All checks passed.",
+      timestamp: start,
+      completedAt: start + 12_000,
+      toolUses: [
+        { id: "t1", name: "read", kindHint: "read", state: "done", summary: "views/chat/page.tsx" },
+        { id: "t2", name: "bash", kindHint: "execute", state: "done", summary: "pnpm test" },
+      ],
+    }];
+    chat.isLoading = false;
+    view.rerender(<ChatPage />);
+    expect(screen.getByText("All checks passed.")).toBeTruthy();
+    expect(screen.queryByText("views/chat/page.tsx")).toBeNull();
+    const workToggle = screen.getByRole("button", { name: /chat\.work_summary/ });
+    expect(workToggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("sends the message through the shared AI chat hook", () => {
     render(<ChatPage />);
 

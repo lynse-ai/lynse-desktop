@@ -25,6 +25,7 @@ import {
   isWorkBuddyAuthError,
 } from "../workbuddy-chat-transport";
 import { loadChatModelSetting, toRequestOverride } from "../model-override";
+import { extractSkillMarker, isBuiltinSkillSlug } from "../chat-skill-ref";
 import { redactMeetingIds } from "../meeting-id-redact";
 import {
   isEmptyAssistantPlaceholder,
@@ -150,6 +151,25 @@ export function classifyStatus(raw: string): string | null {
   return null;
 }
 
+export interface ToolUseDetails {
+  summary?: string;
+  input?: string;
+  output?: string;
+  durationMs?: number;
+  kindHint?: string;
+}
+
+function mergeToolDetails(base: ChatToolUse, details?: ToolUseDetails): ChatToolUse {
+  if (!details) return base;
+  const next: ChatToolUse = { ...base };
+  if (details.summary) next.summary = details.summary;
+  if (details.input) next.input = details.input;
+  if (details.output) next.output = details.output;
+  if (details.durationMs !== undefined) next.durationMs = details.durationMs;
+  if (details.kindHint) next.kindHint = details.kindHint;
+  return next;
+}
+
 /**
  * Fold a tool event into the running list. A newly announced call closes any
  * still-spinning predecessor (the backend works sequentially), and done events
@@ -162,6 +182,7 @@ export function upsertToolUse(
   id: string | undefined,
   state: ChatToolUse["state"],
   now: number = Date.now(),
+  details?: ToolUseDetails,
 ): ChatToolUse[] {
   const list = uses ? [...uses] : [];
   const key = id || name;
@@ -169,17 +190,22 @@ export function upsertToolUse(
 
   if (state === "running") {
     const closed = list.map((t) => (t.state === "running" ? { ...t, state: "done" as const } : t));
-    if (index >= 0) closed[index] = { ...closed[index]!, name, state: "running" };
-    else closed.push({ id: key, name, state: "running", startedAt: now });
+    if (index >= 0) {
+      const existing = closed[index]!;
+      closed[index] = mergeToolDetails({ ...existing, name: name || existing.name, state: "running" }, details);
+    } else {
+      closed.push(mergeToolDetails({ id: key, name, state: "running", startedAt: now }, details));
+    }
     return closed;
   }
 
   if (index >= 0) {
-    list[index] = { ...list[index]!, state };
+    const existing = list[index]!;
+    list[index] = mergeToolDetails({ ...existing, state }, details);
     return list;
   }
   return list.map((t) =>
-    t.state === "running" && (!name || t.name === name) ? { ...t, state } : t,
+    t.state === "running" && (!name || t.name === name) ? mergeToolDetails({ ...t, state }, details) : t,
   );
 }
 
@@ -239,6 +265,10 @@ function errorMessage(error: unknown): string {
   }
   return "Unknown error";
 }
+
+/** Tool activity patterns indicating folders or file lists may have changed on the server. */
+const WORKSPACE_LIST_MUTATION_RE =
+  /folder|group|organize|move|rename|create_note|update_note|delete|classify|归类|分组|移动|文件夹|重命名|新建/i;
 
 /**
  * How many conversations may stream an assistant reply at the same time.
@@ -479,10 +509,20 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
         }));
         break;
       case "tool":
-        if (evt.name) {
+        if (evt.name || evt.id) {
+          const toolState = evt.state ?? "running";
           writeMessage((m) => ({
             ...m,
-            toolUses: upsertToolUse(m.toolUses, evt.name, evt.id, evt.state ?? "running"),
+            // Starting a tool call ends any prior live thinking state so the UI
+            // does not stay stuck on "Thinking · Ns" while tools execute.
+            thinkingActive: toolState === "running" ? false : m.thinkingActive,
+            toolUses: upsertToolUse(m.toolUses, evt.name, evt.id, toolState, Date.now(), {
+              summary: evt.summary,
+              input: evt.input,
+              output: evt.output,
+              durationMs: evt.durationMs,
+              kindHint: evt.kindHint,
+            }),
           }));
         }
         break;
@@ -520,6 +560,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           // Poll delivers the whole answer at once — let the UI play its
           // two-phase reveal (text first, attachments/cards after).
           revealedAt: Date.now(),
+          completedAt: Date.now(),
           workbuddyStopReason: evt.workbuddyStopReason,
         }));
         // A completed reply the user cannot see right now counts as unread:
@@ -619,6 +660,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           errorMessage: evt.message,
           thinkingActive: false,
           toolUses: closeRunningTools(m.toolUses, "error"),
+          completedAt: Date.now(),
           workbuddyAuthRequired: evt.workbuddyAuthRequired || m.workbuddyAuthRequired,
           workbuddyAuthReason: evt.workbuddyAuthRequired ? evt.message : m.workbuddyAuthReason,
           status: undefined,
@@ -641,7 +683,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
     userSpecifiedFile = false,
     attachments?: ChatAttachment[],
     confirmToken?: string | null,
-    opts?: { assistant?: ChatAssistant; contextFileId?: string; images?: string[]; documents?: {name:string;dataUrl:string}[] },
+    opts?: { assistant?: ChatAssistant; contextFileId?: string; images?: string[]; documents?: {name:string;dataUrl:string}[]; skill?: string },
   ) => {
     const userId = get().userId;
     if (!userId || !content.trim()) return;
@@ -719,6 +761,12 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
       }
     }
 
+    const markerSkill = extractSkillMarker(content)?.slug;
+    const rawTurnSkill = opts?.skill ?? markerSkill;
+    const turnSkill = rawTurnSkill && isBuiltinSkillSlug(rawTurnSkill)
+      ? rawTurnSkill.trim().toLowerCase()
+      : undefined;
+
     historyLoads.get(conversationId)?.abort();
     historyLoads.delete(conversationId);
     const assistantId = makeId("assistant");
@@ -730,6 +778,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
       // Remember the turn's context files so reply actions (e.g. filing the
       // assistant reply as a note summary) can resolve the target note.
       fileIds: fileIds.length > 0 ? fileIds : undefined,
+      ...(turnSkill ? { skill: turnSkill } : {}),
       // Composer attachments (name/kind only — no hosted URL yet) so the sent
       // bubble shows what was attached.
       attachments: attachments?.length ? attachments : undefined,
@@ -793,6 +842,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
         userSpecifiedFile: hasContextFiles,
         token: readLynseToken(),
         confirmToken,
+        ...(opts?.skill ? { skill: opts.skill } : {}),
         // Read fresh per turn so a settings change lands on the next message;
         // null (unset/incomplete) keeps the request identical to before.
         modelOverride: toRequestOverride(loadChatModelSetting()),
@@ -810,10 +860,29 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
             recordPerf(true);
             if (firstCompletion && assistant === "lynse") {
               // Agent writes happen outside React Query mutations. Refetch
-              // the turn's meetings so mounted transcripts show saved names.
+              // the turn's meetings so mounted transcripts show saved names,
+              // and refresh folder/file lists after organizer or folder writes.
               const queryClient = getActiveQueryClient();
               for (const fileId of new Set(fileIds)) {
                 void queryClient?.invalidateQueries({ queryKey: ["file-transcription", fileId], exact: true });
+              }
+              const assistantMsgSnapshot = (
+                get().activeConversationId === conversationId
+                  ? get().messages
+                  : get().conversations.find((c) => c.id === conversationId)?.messages
+              )?.find((m) => m.id === assistantId);
+              const mutatedWorkspaceLists =
+                turnSkill === "lynse-meeting-organizer" ||
+                assistantMsgSnapshot?.toolUses?.some(
+                  (tool) =>
+                    tool.kindHint === "edit" ||
+                    WORKSPACE_LIST_MUTATION_RE.test(`${tool.name} ${tool.summary ?? ""}`),
+                );
+              if (mutatedWorkspaceLists) {
+                void queryClient?.invalidateQueries({ queryKey: ["folders"] });
+                void queryClient?.invalidateQueries({ queryKey: ["folder-counts"] });
+                void queryClient?.invalidateQueries({ queryKey: ["files"] });
+                void queryClient?.invalidateQueries({ queryKey: ["notes"] });
               }
             }
           }
@@ -833,6 +902,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           m.id === assistantId && isEmptyAssistantPlaceholder(m);
         const settle = (m: ChatMessage): ChatMessage => m.id === assistantId ? {
           ...m, status: undefined, thinkingActive: false, toolUses: closeRunningTools(m.toolUses),
+          completedAt: m.completedAt ?? Date.now(),
           confirm: m.confirm?.workbuddy && m.confirm.resolvedChoice === undefined ? undefined : m.confirm,
         } : m;
         setMessages((prev) => prev.filter((m) => !emptyPlaceholder(m)).map(settle));
@@ -1129,6 +1199,9 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
         ? get().messages.slice(0, sourceIndex).findLast((m) => m.role === "user")
         : undefined;
       const fileIds = sourceRequest?.fileIds;
+      const sourceSkill =
+        sourceRequest?.skill ??
+        (sourceRequest ? extractSkillMarker(sourceRequest.content)?.slug : undefined);
       if (expectedFileId && (fileIds?.length !== 1 || fileIds[0] !== expectedFileId)) return;
       // Keep the card collapsed in the transcript with the choice marked;
       // the answer itself goes out as the next user turn.
@@ -1138,6 +1211,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
       runSend(value, fileIds, !!fileIds?.length, undefined, confirmToken, {
         assistant: conversation?.provider === "workbuddy" ? "workbuddy" : "lynse",
         contextFileId: conversation?.contextFileId,
+        ...(sourceSkill && isBuiltinSkillSlug(sourceSkill) ? { skill: sourceSkill } : {}),
       });
     },
 
@@ -1182,6 +1256,8 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
         .filter((message) => message.id !== run.assistantId || !isEmptyAssistantPlaceholder(message))
         .map((message) => message.id === run.assistantId ? {
           ...message, status: undefined, thinkingActive: false, toolUses: closeRunningTools(message.toolUses),
+          completedAt: message.completedAt ?? Date.now(),
+          stopped: true,
           confirm: message.confirm?.workbuddy ? undefined : message.confirm,
         } : message);
       setMessages(settle);

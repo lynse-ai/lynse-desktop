@@ -12,6 +12,7 @@ import {
   normalizePollConfirmation,
   parseChatStreamData,
   refreshAttachmentUrl,
+  resolveAttachmentUrl,
   safeSliceEnd,
   turnPollDeadlineMs,
   type SendChatOptions,
@@ -807,6 +808,9 @@ describe("PollChatTransport", () => {
     );
     expect(turnPollDeadlineMs("生成一份html页面展示会议要点")).toBe(chatPollTiming.reportDeadlineMs);
     expect(turnPollDeadlineMs("把10月的会议生成一份图文报告")).toBe(chatPollTiming.reportDeadlineMs);
+    expect(turnPollDeadlineMs("生成图文总结黑金版")).toBe(chatPollTiming.reportDeadlineMs);
+    expect(turnPollDeadlineMs("生成图文总结")).toBe(chatPollTiming.reportDeadlineMs);
+    expect(turnPollDeadlineMs("生成视觉卡片")).toBe(chatPollTiming.reportDeadlineMs);
     expect(turnPollDeadlineMs("Generate a weekly report for last week")).toBe(chatPollTiming.reportDeadlineMs);
     expect(turnPollDeadlineMs("Create a Monthly Report")).toBe(chatPollTiming.reportDeadlineMs);
     expect(turnPollDeadlineMs("Draft a quarterly report")).toBe(chatPollTiming.reportDeadlineMs);
@@ -815,6 +819,21 @@ describe("PollChatTransport", () => {
     expect(turnPollDeadlineMs("总结一下昨天那场会")).toBe(chatPollTiming.deadlineMs);
     expect(turnPollDeadlineMs("")).toBe(chatPollTiming.deadlineMs);
     expect(turnPollDeadlineMs(undefined)).toBe(chatPollTiming.deadlineMs);
+  });
+
+  it("resolves server-relative attachment download URLs against the agent origin", () => {
+    apiMocks.getAgentBaseUrl.mockReturnValue("https://agent.example.com");
+    expect(resolveAttachmentUrl("/api/attachments/abc/file?token=t1")).toBe(
+      "https://agent.example.com/api/attachments/abc/file?token=t1",
+    );
+    expect(
+      normalizePollAttachment({
+        artifact_id: "a".repeat(32),
+        filename: "weekly.pdf",
+        kind: "report_pdf",
+        download_url: "/api/attachments/abc/file?token=t1",
+      })?.downloadUrl,
+    ).toBe("https://agent.example.com/api/attachments/abc/file?token=t1");
   });
 
   it("report-style queries keep polling past the base deadline until the report budget", async () => {
@@ -1289,6 +1308,35 @@ describe("transport selection by server", () => {
     );
     expect(turnPollDeadlineMs("[自动分组](skill://lynse-meeting-organizer) 请处理")).toBe(
       chatPollTiming.reportDeadlineMs,
+    );
+    expect(turnPollDeadlineMs("confirm", "lynse-meeting-organizer")).toBe(
+      chatPollTiming.reportDeadlineMs,
+    );
+  });
+
+  it("forwards explicit skill override on confirmation turns without a skill:// prefix", async () => {
+    apiMocks.stream = streamReplaying([{ type: "done", text: "ok" }]);
+    const { onEvent } = collector();
+    await new StreamChatTransport().send(
+      sendOptions({
+        query: "confirm",
+        confirmToken: "tok-1",
+        skill: "lynse-meeting-organizer",
+        onEvent,
+      }),
+    );
+
+    expect(apiMocks.stream).toHaveBeenCalledWith(
+      "/api/business/ai/chat/stream",
+      expect.objectContaining({
+        query: "confirm",
+        confirmToken: "tok-1",
+        skill: "lynse-meeting-organizer",
+      }),
+      expect.any(Function),
+      expect.any(Function),
+      expect.any(Function),
+      { baseUrl: undefined },
     );
   });
 

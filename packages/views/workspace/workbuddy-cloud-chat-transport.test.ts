@@ -150,6 +150,32 @@ describe("WorkBuddy cloud chat", () => {
     const events: ChatStreamEvent[] = []; await send(new WorkBuddyCloudChatTransport(), events);
     expect(events.at(-1)).toMatchObject({ type: "done", text: "", workbuddyStopReason: "refusal" });
   });
+  it("streams agent thoughts and extracts WorkLog tool summaries and failure states", async () => {
+    onPrompt = (message) => {
+      push({ method: "session/update", params: { sessionId: task.task_id, update: {
+        sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Inspecting files" },
+      } } });
+      push({ method: "session/update", params: { sessionId: task.task_id, update: {
+        sessionUpdate: "tool_call", toolCallId: "tc-1", title: "bash", kind: "execute", status: "in_progress",
+        rawInput: { command: "pnpm test" },
+      } } });
+      push({ method: "session/update", params: { sessionId: task.task_id, update: {
+        sessionUpdate: "tool_call_update", toolCallId: "tc-1", title: "bash", status: "failed",
+        rawOutput: { stderr: "exit 1" },
+      } } });
+      update("Done");
+      push({ id: message.id, result: { stopReason: "end_turn" } });
+    };
+    const events: ChatStreamEvent[] = [];
+    await send(new WorkBuddyCloudChatTransport(), events);
+    expect(events).toContainEqual({ type: "thinking", delta: "Inspecting files" });
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "tool", id: "tc-1", name: "bash", state: "running", summary: "pnpm test", kindHint: "execute",
+    }));
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "tool", id: "tc-1", name: "bash", state: "error", output: expect.stringContaining("exit 1"),
+    }));
+  });
   it("normalizes multi-question forms and returns the selected answers on the originating request", async () => {
     let prompt!: RpcMessage;
     const request = { jsonrpc: "2.0" as const, id: "questions-1", method: "session/request_permission", params: {

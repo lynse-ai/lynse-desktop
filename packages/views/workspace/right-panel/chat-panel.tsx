@@ -22,7 +22,7 @@ import { ChatAttachments } from "../../chat/chat-attachments";
 import { ChatImagePicker, ChatImageTray, UserImagePreviews, imageAttachments, attachmentInput, imageCopy, useChatImages } from "../../chat/chat-images";
 import { ChatConnectionCards } from "../../chat/chat-connection-cards";
 import { ChatHistorySidebar } from "../../chat/chat-history-sidebar";
-import { ThinkingBlock, ToolActivity } from "../../chat/chat-reasoning";
+import { ThinkingBlock, ToolActivity, TurnStatusRow } from "../../chat/chat-reasoning";
 import { FollowUpChips } from "../../chat/chat-follow-ups";
 import { ChatSources } from "../../chat/chat-sources";
 import { ChatMessageFeedback } from "../../chat/chat-message-feedback";
@@ -212,7 +212,9 @@ export function ChatPanel() {
             const revealed = msg.role === "assistant" && isFreshlyRevealed(msg);
             const waitingForConfirm = !!msg.confirm && msg.confirm.resolvedChoice === undefined;
             const messageIsStreaming = viewLoading && msg.id === viewMessages.at(-1)?.id;
-            const showActivity = messageIsStreaming && !msg.thinkingActive && !waitingForConfirm;
+            const hasRunningTool = !!msg.toolUses?.some((tool) => tool.state === "running");
+            const showActivity = messageIsStreaming && !msg.thinkingActive && !hasRunningTool && !waitingForConfirm;
+            const workSettled = !messageIsStreaming || Boolean(msg.content) || Boolean(msg.error);
             return (
             <div key={msg.id} className={msg.role === "user" ? "flex justify-end" : ""}>
               {/* The poll transport replays reasoning before the answer: the
@@ -228,7 +230,13 @@ export function ChatPanel() {
               )}
               {msg.role === "assistant" && !!msg.toolUses?.length && (
                 <div className="mb-1.5">
-                  <ToolActivity tools={msg.toolUses} />
+                  <ToolActivity
+                    tools={msg.toolUses}
+                    settled={workSettled}
+                    startedAt={msg.timestamp}
+                    completedAt={msg.completedAt}
+                    stopped={msg.stopped}
+                  />
                 </div>
               )}
               <div
@@ -301,11 +309,21 @@ export function ChatPanel() {
                       <ChatReplyBody message={msg} isStreaming={messageIsStreaming} className="chat-reply-content" />
                     ) : msg.attachments?.length || msg.sources?.length || msg.humanSupportLink?.url || msg.connectionRequests?.length ? (
                       null
+                    ) : hasRunningTool && messageIsStreaming ? (
+                      <TurnStatusRow active startedAt={msg.timestamp} />
                     ) : showActivity ? (
                       <ChatActivity status={msg.status} startedAt={msg.timestamp} />
                     ) : null}
                     {msg.content && msg.status && showActivity && (
                       <ChatActivity status={msg.status} startedAt={msg.timestamp} className="mt-2 text-3xs" />
+                    )}
+                    {!messageIsStreaming && msg.stopped && !msg.toolUses?.length && (
+                      <TurnStatusRow
+                        active={false}
+                        startedAt={msg.timestamp}
+                        completedAt={msg.completedAt}
+                        stopped
+                      />
                     )}
                     <ChatHumanSupportCard link={msg.humanSupportLink} revealed={revealed} compact />
                     {msg.confirm && (

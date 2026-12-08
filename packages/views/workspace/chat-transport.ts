@@ -9,9 +9,10 @@ import type {
   ChatHumanSupportLink,
   WorkBuddyCloudSession,
 } from "./types";
-import { api, ApiError, normalizeConnectionRequest, safeLynclawTimezone, type ConnectorConnectionRequest } from "@lynse/core/api";
+import { api, ApiError, isContextExportPath, normalizeConnectionRequest, safeLynclawTimezone, type ConnectorConnectionRequest } from "@lynse/core/api";
 import { extractSkillMarker, isBuiltinSkillSlug } from "./chat-skill-ref";
 import type { RequestModelOverride } from "./model-override";
+import { extractToolDetails } from "./tool-details";
 
 export interface SendChatOptions {
   query: string;
@@ -29,6 +30,8 @@ export interface SendChatOptions {
   onTaskId?: (taskId: string) => void;
   /** `confirmation.confirmToken` of the card this turn answers, if any. */
   confirmToken?: string | null;
+  /** Explicit built-in skill slug (used e.g. when a confirmation turn resumes a skill). */
+  skill?: string;
   /** Per-turn model override (model selection); absent = server default. */
   modelOverride?: RequestModelOverride | null;
   workbuddySession?: WorkBuddyCloudSession;
@@ -131,8 +134,19 @@ export const chatPollTiming = {
  * equally slow, so they ride the same extended deadline. English requests
  * ("weekly report", "monthly summary", "visual summary", "HTML") match
  * case-insensitively; a longer deadline is only a ceiling, so erring wide is safe. */
-const REPORT_QUERY_TOKENS = ["周报", "月报", "季报", "季度报告", "图文报告"] as const;
-const REPORT_QUERY_PATTERN = /\b(?:reports?|weekly|monthly|quarterly|html)\b|\bvisual\s+(?:summary|report)\b/i;
+const REPORT_QUERY_TOKENS = [
+  "周报",
+  "月报",
+  "季报",
+  "季度报告",
+  "图文报告",
+  "图文总结",
+  "视觉总结",
+  "视觉卡片",
+  "信息图",
+  "长图",
+] as const;
+const REPORT_QUERY_PATTERN = /\b(?:reports?|weekly|monthly|quarterly|html|infographic)\b|\bvisual\s+(?:summary|report|card)\b/i;
 const EXTENDED_DEADLINE_SKILLS = new Set([
   "lynse-report",
   "lynse-visual-summary",
@@ -146,9 +160,9 @@ const EXTENDED_DEADLINE_SKILLS = new Set([
  * deadline, everything else the standard one. Keep the report value above
  * the server's report budget plus headroom (docs: deadline ≥ timeout + 10s).
  */
-export function turnPollDeadlineMs(query?: string | null): number {
+export function turnPollDeadlineMs(query?: string | null, skill?: string | null): number {
   const text = String(query ?? "");
-  const skillSlug = extractSkillMarker(text)?.slug;
+  const skillSlug = extractSkillMarker(text)?.slug ?? skill?.trim().toLowerCase();
   if (skillSlug && EXTENDED_DEADLINE_SKILLS.has(skillSlug)) {
     return chatPollTiming.reportDeadlineMs;
   }
@@ -236,11 +250,17 @@ function hydrateDesktopContext(opts: SendChatOptions): Promise<void> | undefined
 }
 
 function chatTurnBody(opts: SendChatOptions): Record<string, unknown> {
-  const { query, sessionId, fileIds, userSpecifiedFile, token, confirmToken, modelOverride } = opts;
+  const { query, sessionId, fileIds, userSpecifiedFile, token, confirmToken, modelOverride, skill } = opts;
   const body: Record<string, unknown> = { query };
   const skillMarker = extractSkillMarker(query);
-  if (skillMarker && isBuiltinSkillSlug(skillMarker.slug)) {
-    body.skill = skillMarker.slug;
+  const resolvedSkill =
+    skillMarker && isBuiltinSkillSlug(skillMarker.slug)
+      ? skillMarker.slug
+      : skill && isBuiltinSkillSlug(skill)
+        ? skill.trim().toLowerCase()
+        : undefined;
+  if (resolvedSkill) {
+    body.skill = resolvedSkill;
   }
   // Both fields are omitted when unknown or invalid: the agent rejects
   // unsupported values with 422 and otherwise falls back to the gateway default.
@@ -279,11 +299,25 @@ function connectionRequests(raw: unknown): ConnectorConnectionRequest[] | undefi
   return raw.map(normalizeConnectionRequest).filter((card): card is ConnectorConnectionRequest => card !== null);
 }
 
+/** Resolve server-relative `/api/...` attachment paths against the assistant origin. */
+export function resolveAttachmentUrl(rawUrl: string | null | undefined): string {
+  const url = (rawUrl ?? "").trim();
+  if (!url || !url.startsWith("/") || url.startsWith("//") || isContextExportPath(url)) return url;
+  try {
+    const client = api();
+    const origin = (client.getAgentBaseUrl() ?? client.getBaseUrl()).replace(/\/+$/, "");
+    return origin ? `${origin}${url}` : url;
+  } catch {
+    return url;
+  }
+}
+
 /** Normalize a `done.attachments[]` entry into the UI's ChatAttachment. */
 export function normalizePollAttachment(raw: unknown): ChatAttachment | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const url = firstString(r.download_url, r.downloadUrl, r.url);
+  const rawUrl = firstString(r.download_url, r.downloadUrl, r.url);
+  const url = rawUrl ? resolveAttachmentUrl(rawUrl) : null;
   const name = firstString(r.filename, r.name);
   if (!url && !name) return null;
   return {
@@ -334,7 +368,8 @@ export async function refreshAttachmentUrl(
       body,
       { baseUrl: chatAgentBaseUrl() },
     );
-    return firstString(res?.download_url, res?.downloadUrl, res?.url);
+    const refreshed = firstString(res?.download_url, res?.downloadUrl, res?.url);
+    return refreshed ? resolveAttachmentUrl(refreshed) : null;
   } catch {
     return null;
   }
@@ -798,7 +833,7 @@ export class PollChatTransport implements ChatTransport {
   /** Resume an existing task without submitting the user query a second time. */
   async resume(taskId: string, opts: SendChatOptions): Promise<void> {
     await this.run(opts, () =>
-      this.pollUntilDone(taskId, Date.now(), opts.onEvent, turnPollDeadlineMs(opts.query)));
+      this.pollUntilDone(taskId, Date.now(), opts.onEvent, turnPollDeadlineMs(opts.query, opts.skill)));
   }
 
   private async run(opts: SendChatOptions, work: () => Promise<void>): Promise<void> {
@@ -822,7 +857,7 @@ export class PollChatTransport implements ChatTransport {
     const deadline = setTimeout(() => {
       if (!this.cancelled) opts.onEvent({ type: "error", message: "回复生成超时，请重新发送" });
       this.cancel();
-    }, turnPollDeadlineMs(opts.query));
+    }, turnPollDeadlineMs(opts.query, opts.skill));
     try { await Promise.race([work(), aborted]); }
     finally {
       clearTimeout(deadline);
@@ -857,7 +892,7 @@ export class PollChatTransport implements ChatTransport {
     if (this.cancelled) return;
 
     onEvent({ type: "status", text: "waiting" });
-    await this.pollUntilDone(taskId, startedAt, onEvent, turnPollDeadlineMs(opts.query));
+    await this.pollUntilDone(taskId, startedAt, onEvent, turnPollDeadlineMs(opts.query, opts.skill));
   }
 
   cancel(): void {
@@ -1029,9 +1064,17 @@ export class PollChatTransport implements ChatTransport {
         const caption = (event.content ?? "").trim();
         if (caption) onEvent({ type: "status", text: caption });
       } else if (event.type === "tool_start" && label) {
-        onEvent({ type: "tool", name: label, state: "running" });
+        const caption = firstString(event.content);
+        const summary = caption && caption !== label ? caption : undefined;
+        onEvent({ type: "tool", name: label, state: "running", ...(summary ? { summary } : {}) });
       } else if (event.type === "tool_end" && label) {
-        onEvent({ type: "tool", name: label, state: event.success === false ? "error" : "done" });
+        const output = firstString(event.result_summary);
+        onEvent({
+          type: "tool",
+          name: label,
+          state: event.success === false ? "error" : "done",
+          ...(output ? { output } : {}),
+        });
       }
     }
     return next;
@@ -1160,28 +1203,52 @@ export function parseChatStreamData(payload: string): ChatStreamEvent[] {
     case "tool_use":
     case "tool_start": {
       const name = str(p.name, p.tool, p.tool_name);
-      return name
-        ? [
-            {
-              type: "tool",
-              name,
-              id: str(p.id, p.tool_call_id) ?? undefined,
-              state: p.state === "done" || p.state === "result" ? "done" : "running",
-            },
-          ]
-        : [];
-    }
-    case "tool_result":
-    case "tool_end":
-    case "tool_done":
+      if (!name) return [];
+      const kindHint = str(p.kind);
+      const details = extractToolDetails({
+        name,
+        title: str(p.title) ?? undefined,
+        summary: str(p.summary) ?? undefined,
+        rawInput: p.input ?? p.arguments ?? p.args ?? p.params,
+        rawOutput: p.output ?? p.result ?? p.result_summary,
+      });
       return [
         {
           type: "tool",
-          name: str(p.name, p.tool, p.tool_name) ?? "",
+          name,
           id: str(p.id, p.tool_call_id) ?? undefined,
-          state: "done",
+          state: p.state === "done" || p.state === "result" ? "done" : p.state === "error" || p.is_error === true ? "error" : "running",
+          ...(kindHint ? { kindHint } : {}),
+          ...details,
         },
       ];
+    }
+    case "tool_result":
+    case "tool_end":
+    case "tool_done": {
+      const name = str(p.name, p.tool, p.tool_name) ?? "";
+      const details = extractToolDetails({
+        name,
+        title: str(p.title) ?? undefined,
+        summary: str(p.summary) ?? undefined,
+        rawOutput: p.output ?? p.result ?? p.result_summary,
+      });
+      const durationMs = typeof p.duration_ms === "number" && Number.isFinite(p.duration_ms)
+        ? p.duration_ms
+        : typeof p.durationMs === "number" && Number.isFinite(p.durationMs)
+          ? p.durationMs
+          : undefined;
+      return [
+        {
+          type: "tool",
+          name,
+          id: str(p.id, p.tool_call_id) ?? undefined,
+          state: p.success === false || p.state === "error" || p.is_error === true ? "error" : "done",
+          ...(durationMs !== undefined ? { durationMs } : {}),
+          ...details,
+        },
+      ];
+    }
     case "error":
       return [
         {
@@ -1295,7 +1362,7 @@ export class StreamChatTransport implements ChatTransport {
         emit({ type: "error", message: "回复生成超时，请重新发送" });
         turn.abort();
       }
-    }, turnPollDeadlineMs(opts.query));
+    }, turnPollDeadlineMs(opts.query, opts.skill));
 
     try {
       if (turn.signal.aborted) return;

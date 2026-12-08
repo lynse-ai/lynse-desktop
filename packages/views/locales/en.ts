@@ -1629,6 +1629,7 @@ local_summary_failed: "Deep summary failed",
       action_download: "Download",
       action_open: "Open",
       source_official: "Official",
+      variant_picker: "Choose model size",
     },
     builtin: {
       custom_models: {
@@ -1680,40 +1681,71 @@ local_summary_failed: "Deep summary failed",
       badge_diarization: "Speaker diarization",
       badge_voiceprint: "Includes voiceprints",
       uninstall_blocked: "This model backs the default engine or a per-language routing rule — switch it first.",
+      families: {
+        funasr: {
+          name: "FunASR",
+          description: "Alibaba's FunASR offline models — native GGUF engine, no Python or torch.",
+        },
+        whisperx: {
+          name: "WhisperX",
+          description: "A Whisper-based transcription engine with word-level alignment and speaker diarization.",
+        },
+        qwen3: {
+          name: "Qwen3-ASR",
+          description: "Alibaba's Qwen3-ASR models, running locally on Apple Silicon through MLX.",
+        },
+        vibeasr: {
+          name: "VibeVoice-ASR",
+          description: "Microsoft's VibeVoice-ASR models — multilingual recognition on CPU, ready on any platform via the shared runtime.",
+        },
+        whisper: {
+          name: "Whisper",
+          description: "OpenAI's Whisper models, running locally through whisper.cpp.",
+        },
+      },
       funasr: {
         name: "FunASR SenseVoice-Small",
+        short_name: "SenseVoice-Small",
         description: "Native GGUF engine, about 244 MiB — no Python and no torch. The most accurate local engine for Chinese, and it punctuates on its own; for speaker labels install the separate 3D-Speaker voiceprint model.",
       },
       funasrNano: {
         name: "FunASR Fun-ASR-Nano",
+        short_name: "Fun-ASR-Nano",
         description: "The strongest local option for dialects, accents and far-field noise. About 1.2 GiB, roughly six times slower than SenseVoice, with no language or hotword pinning.",
       },
       whisperx: {
         name: "WhisperX (latest)",
+        short_name: " (latest)",
         description: "Whisper transcription + word-level alignment + speaker diarization (CPU inference).",
       },
       qwen3Large: {
         name: "Qwen3-ASR 1.7B (8-bit)",
+        short_name: "1.7B (8-bit)",
         description: "The recommended default engine — MLX 8-bit, ~2 GiB.",
       },
       qwen3Small: {
         name: "Qwen3-ASR 0.6B (4-bit)",
+        short_name: "0.6B (4-bit)",
         description: "Fastest tier for low-memory machines — MLX 4-bit, ~0.6 GiB.",
       },
       whisperTurbo: {
         name: "Whisper large-v3-turbo (q5_0)",
+        short_name: "large-v3-turbo (q5_0)",
         description: "The Windows default engine and cross-platform general tier: Metal on macOS, Vulkan on Windows, automatic CPU fallback without a GPU. ~574 MB.",
       },
       whisperMedium: {
         name: "Whisper medium (q5_0)",
+        short_name: "medium (q5_0)",
         description: "Balanced accuracy and speed, ~539 MB.",
       },
       whisperSmall: {
         name: "Whisper small (q5_1)",
+        short_name: "small (q5_1)",
         description: "Lightweight and fast, ~190 MB.",
       },
       vibevoice: {
         name: "VibeVoice-ASR-BitNet 1.5B",
+        short_name: "BitNet 1.5B",
         description: "Microsoft VibeVoice-ASR (BitNet, MIT) — multilingual speech recognition on CPU, ~1.6 GiB. Runs everywhere via the shared runtime.",
       },
     },

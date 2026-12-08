@@ -34,10 +34,12 @@ import { usePluginStore } from "./state";
 import { PluginCard, type PluginCardModel } from "./plugin-card";
 import {
   RUNTIME_PHASE_LABELS,
+  displayedVariant,
   formatBytes,
   isModelReferenced,
-  visibleModelCatalog,
+  visibleModelFamilies,
   type TranscriptionModelEntry,
+  type TranscriptionModelFamily,
 } from "./transcription-models";
 import { useSttModels } from "./use-stt-models";
 import type { PluginCategory, PluginManifest, PluginStateEntry } from "./types";
@@ -156,6 +158,28 @@ function modelStatusOf(
   };
 }
 
+/** Cards with a variant picker are taller than the rest. Listing those first
+ *  keeps them on one row instead of stretching their shorter neighbours;
+ *  catalog order is preserved within each group. */
+function pickerFamiliesFirst(families: TranscriptionModelFamily[]): TranscriptionModelFamily[] {
+  return [...families].sort(
+    (a, b) => Number(b.variants.length > 1) - Number(a.variants.length > 1),
+  );
+}
+
+/** The variant of this family with a download in flight, if any. */
+function downloadingVariantOf(
+  family: TranscriptionModelFamily,
+  progress: SttDownloadProgress | null,
+): TranscriptionModelEntry | null {
+  if (!progress || progress.phase === "error" || progress.phase === "done") return null;
+  return (
+    family.variants.find(
+      (entry) => entry.engine === progress.provider && entry.modelId === progress.modelId,
+    ) ?? null
+  );
+}
+
 function modelBusyOf(
   entry: TranscriptionModelEntry,
   progress: SttDownloadProgress | null,
@@ -197,6 +221,10 @@ export function PluginCenterPage() {
   const [detail, setDetail] = useState<DetailTarget | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingUninstall, setConfirmingUninstall] = useState(false);
+  // The variant the user picked on each family card, by family id. Unset
+  // families fall back to displayedVariant's defaults (in-flight download,
+  // search hit, then whatever fits the tab).
+  const [pickedVariants, setPickedVariants] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -216,7 +244,7 @@ export function PluginCenterPage() {
     () => getAllPlugins().filter((manifest) => manifest.kind === "app" && isPluginAvailable(manifest)),
     [],
   );
-  const modelEntries = useMemo(() => visibleModelCatalog(), []);
+  const modelFamilies = useMemo(() => pickerFamiliesFirst(visibleModelFamilies()), []);
   const comingSoon = catalogComingSoonEntries(catalog);
   const builtin = BUILTIN_CAPABILITIES.filter((capability) => capability.available());
 
@@ -229,41 +257,96 @@ export function PluginCenterPage() {
   const modelCards = (opts: { installed: boolean }): PluginCardModel[] =>
     // Model cards need the desktop download bridge; on web the catalog is empty.
     sttApi
-      ? modelEntries
-      .filter((entry) => modelStatusOf(entry, models).installed === opts.installed)
-      .filter((entry) => matches(t(entry.nameKey), t(entry.descriptionKey)))
-      .map((entry) => {
-        const status = modelStatusOf(entry, models);
-        const busy = modelBusyOf(entry, progress, downloadingLabel);
-        return {
-          id: entry.pluginId,
-          brandImageSrc: entry.brandImageSrc ?? null,
-          brandMark: entry.brandMark ?? null,
-          monogram: entry.mark ?? null,
-          icon: Captions,
-          name: t(entry.nameKey),
-          description: t(entry.descriptionKey),
-          categoryLabel: t("plugins.center.kind_model"),
-          categoryChipClassName: CATEGORY_CHIP_TINTS.transcription,
-          sourceLabel: t(SOURCE_OFFICIAL),
-          badges: entry.badges.map((badge) => t(`plugins.models.badge_${badge}`)),
-          sizeLabel: status.sizeLabel,
-          statusLabel: status.installed && !busy ? t("settings.stt_status_installed") : null,
-          busy,
-          action: status.installed
-            ? null
-            : {
-                label: t("plugins.center.action_download"),
-                variant: "outline" as const,
-                withDownloadIcon: true,
-                onAction: () => void download(entry.engine, entry.modelId),
+      ? modelFamilies
+          // One card per family, listed when any of its variants fits the tab.
+          .filter((family) =>
+            family.variants.some(
+              (entry) => modelStatusOf(entry, models).installed === opts.installed,
+            ),
+          )
+          .filter((family) =>
+            matches(
+              t(family.nameKey),
+              t(family.descriptionKey),
+              ...family.variants.flatMap((entry) => [
+                t(entry.nameKey),
+                t(entry.shortNameKey),
+                t(entry.descriptionKey),
+              ]),
+            ),
+          )
+          .map((family) => {
+            const isInstalled = (entry: TranscriptionModelEntry) =>
+              modelStatusOf(entry, models).installed;
+            const downloading = downloadingVariantOf(family, progress);
+            const entry = displayedVariant(family, {
+              isInstalled,
+              downloading,
+              pickedModelId: pickedVariants[family.id] ?? null,
+              preferInstalled: opts.installed,
+              // While searching, land on the variant the query actually hit.
+              matchesQuery: queryLower
+                ? (candidate) =>
+                    matches(
+                      t(candidate.nameKey),
+                      t(candidate.shortNameKey),
+                      t(candidate.descriptionKey),
+                    )
+                : undefined,
+            });
+            const status = modelStatusOf(entry, models);
+            const busy = modelBusyOf(entry, progress, downloadingLabel);
+            // A lone variant reads as a plain card; only real tiers get a picker.
+            const grouped = family.variants.length > 1;
+            return {
+              id: family.id,
+              brandMark: family.brandMark ?? null,
+              monogram: family.mark ?? null,
+              icon: Captions,
+              name: grouped ? t(family.nameKey) : t(entry.nameKey),
+              description: grouped ? t(family.descriptionKey) : t(entry.descriptionKey),
+              variantPicker: grouped
+                ? {
+                    ariaLabel: t("plugins.center.variant_picker"),
+                    value: entry.modelId,
+                    disabled: !!busy,
+                    options: family.variants.map((variant) => {
+                      const variantStatus = modelStatusOf(variant, models);
+                      return {
+                        value: variant.modelId,
+                        label: t(variant.shortNameKey),
+                        sizeLabel: variantStatus.sizeLabel,
+                        installedLabel: variantStatus.installed
+                          ? t("settings.stt_status_installed")
+                          : null,
+                      };
+                    }),
+                    onChange: (modelId) =>
+                      setPickedVariants((current) => ({ ...current, [family.id]: modelId })),
+                  }
+                : null,
+              variantDescription: grouped ? t(entry.descriptionKey) : null,
+              categoryLabel: t("plugins.center.kind_model"),
+              categoryChipClassName: CATEGORY_CHIP_TINTS.transcription,
+              sourceLabel: t(SOURCE_OFFICIAL),
+              badges: entry.badges.map((badge) => t(`plugins.models.badge_${badge}`)),
+              sizeLabel: status.sizeLabel,
+              statusLabel: status.installed && !busy ? t("settings.stt_status_installed") : null,
+              busy,
+              action: status.installed
+                ? null
+                : {
+                    label: t("plugins.center.action_download"),
+                    variant: "outline" as const,
+                    withDownloadIcon: true,
+                    onAction: () => void download(entry.engine, entry.modelId),
+                  },
+              onOpen: () => {
+                setConfirmingDelete(false);
+                setDetail({ type: "model", entry });
               },
-          onOpen: () => {
-            setConfirmingDelete(false);
-            setDetail({ type: "model", entry });
-          },
-        };
-      })
+            };
+          })
       : [];
 
   const appCards = (opts: { installed: boolean }): PluginCardModel[] =>

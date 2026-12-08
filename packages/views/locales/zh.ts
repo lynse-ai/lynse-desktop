@@ -1626,6 +1626,7 @@ local_summary_failed: "深度总结生成失败",
       action_download: "下载",
       action_open: "打开",
       source_official: "官方",
+      variant_picker: "选择模型规格",
     },
     builtin: {
       custom_models: {
@@ -1677,40 +1678,71 @@ local_summary_failed: "深度总结生成失败",
       badge_diarization: "说话人分离",
       badge_voiceprint: "含声纹",
       uninstall_blocked: "该模型正被默认引擎或分语言路由使用，请先切换后再卸载。",
+      families: {
+        funasr: {
+          name: "FunASR",
+          description: "阿里 FunASR 系列离线转写模型，GGUF 原生引擎，无需 Python 或 torch。",
+        },
+        whisperx: {
+          name: "WhisperX",
+          description: "基于 Whisper 的转写引擎，附带词级对齐与说话人分离。",
+        },
+        qwen3: {
+          name: "Qwen3-ASR",
+          description: "阿里 Qwen3-ASR 系列，经 MLX 在 Apple Silicon 上本地运行。",
+        },
+        vibeasr: {
+          name: "VibeVoice-ASR",
+          description: "微软 VibeVoice-ASR 系列，CPU 本地多语种识别，随共享运行时在任意平台开箱即用。",
+        },
+        whisper: {
+          name: "Whisper",
+          description: "OpenAI Whisper 系列，通过 whisper.cpp 在本地运行。",
+        },
+      },
       funasr: {
         name: "FunASR SenseVoice-Small",
+        short_name: "SenseVoice-Small",
         description: "GGUF 原生引擎，约 244 MiB，不需要 Python 或 torch。本地中文准确率最高，输出自带标点；说话人分离请另外安装 3D-Speaker 声纹模型。",
       },
       funasrNano: {
         name: "FunASR Fun-ASR-Nano",
+        short_name: "Fun-ASR-Nano",
         description: "方言、口音与远场高噪最强的本地选项，约 1.2 GiB；速度约为 SenseVoice 的六分之一，且不支持语种指定与热词。",
       },
       whisperx: {
         name: "WhisperX 最新版",
+        short_name: " 最新版",
         description: "Whisper 转写 + 词级对齐 + 说话人分离（CPU 推理）。",
       },
       qwen3Large: {
         name: "Qwen3-ASR 1.7B（8-bit）",
+        short_name: "1.7B（8-bit）",
         description: "推荐的默认引擎，MLX 8-bit，约 2 GiB。",
       },
       qwen3Small: {
         name: "Qwen3-ASR 0.6B（4-bit）",
+        short_name: "0.6B（4-bit）",
         description: "极速档，适合低配机器，MLX 4-bit，约 0.6 GiB。",
       },
       whisperTurbo: {
         name: "Whisper large-v3-turbo（q5_0）",
+        short_name: "large-v3-turbo（q5_0）",
         description: "Windows 默认引擎与跨平台通用档：macOS 走 Metal，Windows 走 Vulkan，无独显自动回退 CPU。约 574 MB。",
       },
       whisperMedium: {
         name: "Whisper medium（q5_0）",
+        short_name: "medium（q5_0）",
         description: "精度与速度平衡，约 539 MB。",
       },
       whisperSmall: {
         name: "Whisper small（q5_1）",
+        short_name: "small（q5_1）",
         description: "轻量极速档，约 190 MB。",
       },
       vibevoice: {
         name: "VibeVoice-ASR-BitNet 1.5B",
+        short_name: "BitNet 1.5B",
         description: "微软 VibeVoice-ASR（BitNet 量化，MIT 协议）——CPU 本地多语种识别，约 1.6 GiB。随共享运行时在任意平台开箱即用。",
       },
     },

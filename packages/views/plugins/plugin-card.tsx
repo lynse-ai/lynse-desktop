@@ -1,9 +1,16 @@
 "use client";
 
-import type { ComponentType } from "react";
+import type { ComponentType, MouseEvent } from "react";
 import { Check, Download, ShieldCheck } from "../icons";
 import { Button } from "@lynse/ui/components/ui/button";
 import { Progress } from "@lynse/ui/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@lynse/ui/components/ui/select";
 import { Spinner } from "@lynse/ui/components/ui/spinner";
 import { cn } from "@lynse/ui/lib/utils";
 
@@ -13,6 +20,10 @@ import { cn } from "@lynse/ui/lib/utils";
  * capability chips. The card itself is clickable (opens the detail sheet) and
  * hosts a single primary action, so a card never offers two competing buttons —
  * destructive and secondary actions live in the detail sheet.
+ *
+ * A model family (same engine, several size tiers) folds its variants into one
+ * card with a variant picker: the action, badges and detail all act on the
+ * selected variant.
  */
 
 export interface PluginCardBusy {
@@ -22,13 +33,31 @@ export interface PluginCardBusy {
   phaseLabel?: string | null;
 }
 
+/** One option of a family card's variant picker. */
+export interface PluginCardVariantOption {
+  /** Picker value; identifies the variant to the card's owner. */
+  value: string;
+  label: string;
+  /** Static size metadata, right-aligned in the dropdown. */
+  sizeLabel?: string | null;
+  /** Muted marker for variants already on disk. */
+  installedLabel?: string | null;
+}
+
+export interface PluginCardVariantPicker {
+  ariaLabel: string;
+  options: PluginCardVariantOption[];
+  value: string;
+  /** Locked while a download in this family is in flight, so the progress
+   *  bar always belongs to the variant the card is showing. */
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}
+
 export interface PluginCardModel {
   id: string;
   /** Real brand logo component (official vector mark); highest precedence. */
   brandMark?: ComponentType<{ className?: string }> | null;
-  /** Wordmark logo as an image URI — rendered as the whole tile (magpie draws
-   *  real logos this way); takes precedence over `brandMark`. */
-  brandImageSrc?: string | null;
   /** Colorful monogram tile (magpie-style brand mark); overrides `icon`. */
   monogram?: { text: string; tileClassName: string } | null;
   /** Tinted tile for non-monogram icons (brand/category color); the icon
@@ -37,6 +66,12 @@ export interface PluginCardModel {
   icon: ComponentType<{ className?: string }> | null;
   name: string;
   description: string;
+  /** Variant picker for a family card. When set, `description` is the
+   *  family's copy and the action, badges, size and detail all follow the
+   *  selected variant. */
+  variantPicker?: PluginCardVariantPicker | null;
+  /** Copy of the selected variant, shown under the picker. */
+  variantDescription?: string | null;
   /** Category chip text, e.g. 转写模型 / 设备 / 集成 / 内置能力. */
   categoryLabel: string | null;
   /** Tile-tint classes for the meta-row category chip (icon + tinted text). */
@@ -67,6 +102,57 @@ export interface PluginCardModel {
    card's action reads at the same size regardless of label length. */
 const ACTION_CLASS = "h-[26px] min-w-16 px-3 rounded-full text-xs font-semibold gap-1";
 
+/**
+ * The card is one big click target, so activation has to skip its nested
+ * controls (action button, variant picker) and anything bubbling out of their
+ * portaled popups — React routes those through this subtree even though they
+ * live outside the card in the DOM.
+ */
+function isCardActivation(event: MouseEvent<HTMLDivElement>): boolean {
+  const target = event.target as HTMLElement;
+  return (
+    event.currentTarget.contains(target) && !target.closest("button, [role='combobox']")
+  );
+}
+
+function VariantPicker({ picker }: { picker: PluginCardVariantPicker }) {
+  return (
+    <Select
+      value={picker.value}
+      onValueChange={(value) => picker.onChange(String(value))}
+      disabled={picker.disabled}
+    >
+      <SelectTrigger
+        size="sm"
+        className="w-full bg-background text-xs"
+        aria-label={picker.ariaLabel}
+      >
+        <SelectValue>
+          {(value: string | null) =>
+            picker.options.find((option) => option.value === value)?.label ??
+            picker.options[0]?.label
+          }
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent align="start" className="w-auto min-w-(--anchor-width)">
+        {picker.options.map((option) => (
+          <SelectItem key={option.value} value={option.value} className="text-xs">
+            <span>{option.label}</span>
+            {(option.installedLabel || option.sizeLabel) && (
+              <span className="ml-auto inline-flex items-center gap-1.5 pl-3 text-2xs tabular-nums text-muted-foreground">
+                {option.installedLabel && (
+                  <span className="text-success">{option.installedLabel}</span>
+                )}
+                {option.sizeLabel}
+              </span>
+            )}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function PluginCard({ model }: { model: PluginCardModel }) {
   const Icon = model.icon;
   const settled = !!model.statusLabel && !model.busy;
@@ -76,12 +162,15 @@ export function PluginCard({ model }: { model: PluginCardModel }) {
       role="button"
       tabIndex={0}
       aria-label={model.name}
-      onClick={model.onOpen}
+      onClick={(event) => {
+        if (isCardActivation(event)) model.onOpen();
+      }}
       onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          model.onOpen();
-        }
+        if (event.key !== "Enter" && event.key !== " ") return;
+        // Only the card itself activates by key; nested controls own their keys.
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        model.onOpen();
       }}
       className={cn(
         "flex cursor-pointer flex-col gap-2 rounded-lg border bg-card p-3 text-start transition-[border-color,box-shadow] duration-(--duration-quick) ease-out outline-none",
@@ -90,35 +179,24 @@ export function PluginCard({ model }: { model: PluginCardModel }) {
       )}
     >
       <div className="flex items-center gap-2.5">
-        {model.brandImageSrc ? (
-          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-black">
-            <img
-              src={model.brandImageSrc}
-              alt=""
-              draggable={false}
-              className="max-h-full max-w-full object-contain p-[3px]"
-            />
-          </span>
-        ) : (
-          <span
-            className={cn(
-              "grid size-9 shrink-0 place-items-center rounded-[10px]",
-              model.brandMark
-                ? "bg-muted"
-                : model.monogram?.tileClassName ?? model.iconTintClassName ?? "bg-muted",
-            )}
-          >
-            {model.brandMark ? (
-              <model.brandMark className="size-5" />
-            ) : model.monogram ? (
-              <span className="text-[15px] leading-none font-bold tracking-tight text-white select-none">
-                {model.monogram.text}
-              </span>
-            ) : Icon ? (
-              <Icon className={cn("size-5", !model.iconTintClassName && "text-muted-foreground")} />
-            ) : null}
-          </span>
-        )}
+        <span
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-[10px]",
+            model.brandMark
+              ? "bg-muted"
+              : model.monogram?.tileClassName ?? model.iconTintClassName ?? "bg-muted",
+          )}
+        >
+          {model.brandMark ? (
+            <model.brandMark className="size-5" />
+          ) : model.monogram ? (
+            <span className="text-[15px] leading-none font-bold tracking-tight text-white select-none">
+              {model.monogram.text}
+            </span>
+          ) : Icon ? (
+            <Icon className={cn("size-5", !model.iconTintClassName && "text-muted-foreground")} />
+          ) : null}
+        </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-13 leading-snug font-semibold">{model.name}</p>
           {model.sourceLabel && (
@@ -161,6 +239,14 @@ export function PluginCard({ model }: { model: PluginCardModel }) {
       <p className="line-clamp-2 min-h-[2.4em] text-xs leading-relaxed text-muted-foreground">
         {model.description}
       </p>
+
+      {model.variantPicker && <VariantPicker picker={model.variantPicker} />}
+
+      {model.variantPicker && model.variantDescription && (
+        <p className="line-clamp-2 min-h-[2.4em] text-xs leading-relaxed text-muted-foreground">
+          {model.variantDescription}
+        </p>
+      )}
 
       {model.busy && (
         <div>

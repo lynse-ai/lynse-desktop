@@ -1632,6 +1632,7 @@ local_summary_failed: "詳細要約の生成に失敗しました",
       action_download: "ダウンロード",
       action_open: "開く",
       source_official: "公式",
+      variant_picker: "モデルサイズを選択",
     },
     builtin: {
       custom_models: {
@@ -1683,40 +1684,71 @@ local_summary_failed: "詳細要約の生成に失敗しました",
       badge_diarization: "話者分離",
       badge_voiceprint: "声紋付き",
       uninstall_blocked: "このモデルは既定エンジンまたは言語別ルーティングで使用中です。先に切り替えてください。",
+      families: {
+        funasr: {
+          name: "FunASR",
+          description: "Alibaba FunASR シリーズ。GGUF ネイティブエンジンで Python 不要。",
+        },
+        whisperx: {
+          name: "WhisperX",
+          description: "Whisper を基盤とした文字起こしエンジン。単語レベルのアライメントと話者分離を備えます。",
+        },
+        qwen3: {
+          name: "Qwen3-ASR",
+          description: "Alibaba Qwen3-ASR シリーズ。Apple Silicon の MLX でローカル実行。",
+        },
+        vibeasr: {
+          name: "VibeVoice-ASR",
+          description: "Microsoft VibeVoice-ASR シリーズ。CPU で動く多言語認識で、共有ランタイム経由でどのプラットフォームでもすぐ使えます。",
+        },
+        whisper: {
+          name: "Whisper",
+          description: "OpenAI Whisper シリーズ。whisper.cpp でローカル実行。",
+        },
+      },
       funasr: {
         name: "FunASR SenseVoice-Small",
+        short_name: "SenseVoice-Small",
         description: "GGUF ネイティブエンジン、約244 MiB。Python と torch 不要。ローカルで中国語の精度が最も高く、句読点も自ら出力します。話者の分離は 3D-Speaker 声紋モデルの追加インストールが必要です。",
       },
       funasrNano: {
         name: "FunASR Fun-ASR-Nano",
+        short_name: "Fun-ASR-Nano",
         description: "方言・口音・遠距離ノイズに最も強いローカル選択肢。約1.2 GiB、SenseVoice の約6分の1の速度で、语种指定とホットワードには非対応。",
       },
       whisperx: {
         name: "WhisperX（最新版）",
+        short_name: "最新版",
         description: "Whisper 文字起こし + 単語レベル アライメント + 話者分離（CPU 推論）。",
       },
       qwen3Large: {
         name: "Qwen3-ASR 1.7B（8-bit）",
+        short_name: "1.7B（8-bit）",
         description: "推奨のデフォルト エンジン。MLX 8-bit、約 2 GiB。",
       },
       qwen3Small: {
         name: "Qwen3-ASR 0.6B（4-bit）",
+        short_name: "0.6B（4-bit）",
         description: "最速。低メモリ機向け。MLX 4-bit、約 0.6 GiB。",
       },
       whisperTurbo: {
         name: "Whisper large-v3-turbo（q5_0）",
+        short_name: "large-v3-turbo（q5_0）",
         description: "Windows の既定エンジン、クロスプラットフォーム対応：macOS は Metal、Windows は Vulkan、GPU なしでは自動で CPU にフォールバック。約 574 MB。",
       },
       whisperMedium: {
         name: "Whisper medium（q5_0）",
+        short_name: "medium（q5_0）",
         description: "精度と速度のバランス型。約 539 MB。",
       },
       whisperSmall: {
         name: "Whisper small（q5_1）",
+        short_name: "small（q5_1）",
         description: "軽量・最速タイプ。約 190 MB。",
       },
       vibevoice: {
         name: "VibeVoice-ASR-BitNet 1.5B",
+        short_name: "BitNet 1.5B",
         description: "Microsoft VibeVoice-ASR（BitNet 量子化、MIT ライセンス）—— CPU ローカルの多言語認識。約 1.6 GiB。共有ランタイムでどのプラットフォームでもすぐ使えます。",
       },
     },

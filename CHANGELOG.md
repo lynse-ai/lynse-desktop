@@ -20,6 +20,38 @@
 > that work plus the todo card redesign shipped together as 1.2.7. The number
 > returned to service with the 2026-12-05 release below.
 
+## 1.3.1 (2026-12-08)
+
+### New Features
+
+- Chat work timeline: tool calls in AI replies now show what actually happened — which file was read, which command ran, what was searched — with per-step duration and status. Tap any step to inspect its full input and output, long runs collapse into a scrollable list, and finished turns fold into a one-line "worked for Xs · N steps" summary.
+- Plugin Center model families: transcription models are now grouped by family, with selectable specs on each card.
+
+### Improvements
+
+- Calmer progress display: thinking, tool execution and waiting states no longer light up in four places at once — the current step is the single focus, with a subtle shimmer while it runs.
+- Organizing follow-through: after the AI sorts meetings into folders, the sidebar and note lists refresh immediately, and confirmation follow-up rounds keep the extended long-task time budget.
+
+### Fixed
+
+- Attachment downloads no longer save an HTML fallback page as a corrupt PDF file.
+- Unknown server error codes now fall back to a readable message instead of raw codes.
+
+### 新功能
+
+- 聊天工作时间线：AI 回复中的工具调用会显示真实目标——读了哪个文件、跑了哪条命令、搜了什么——并附带每步耗时与状态；点击任一步骤可查看完整输入输出，长任务自动折叠为可滚动列表，回合结束后收拢为一行「耗时 X · 已执行 N 个步骤」摘要。
+- 插件中心模型家族：转写模型按家族分组展示，卡片内可直接选择规格。
+
+### 改进
+
+- 更安静的进度展示：思考、工具执行与等待状态不再四处同时闪烁，当前步骤是唯一焦点，运行时带柔和扫光。
+- 整理动作有始有终：AI 整理分组完成后，侧边栏与笔记列表立即刷新，二次确认续接轮保留长任务超时预算。
+
+### 错误修复
+
+- 附件下载不再把 HTML 兜底页存成损坏的 PDF 文件。
+- 未知服务端错误码回退为可读文案，不再显示原始代码。
+
 ## 1.3.0 (2026-12-05)
 
 ### New Features

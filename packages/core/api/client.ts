@@ -94,7 +94,19 @@ export function parseErrorBody(body: string): { message?: string; data?: unknown
       if (msg.trim()) return { message: msg };
     }
   }
-  if (typeof record.error === "string" && record.error.trim()) return { message: record.error };
+  if (typeof record.error === "string" && record.error.trim()) {
+    const errText = record.error.trim();
+    const fallbackMessage =
+      typeof record.msg === "string" && record.msg.trim()
+        ? record.msg
+        : typeof record.message === "string" && record.message.trim()
+          ? record.message
+          : null;
+    if (fallbackMessage && (GENERIC_ERROR_TEXT.has(errText.toLowerCase()) || /^[a-z0-9_]+$/i.test(errText))) {
+      return { message: fallbackMessage, data: record.data };
+    }
+    return { message: record.error };
+  }
   if (record.error && typeof record.error === "object" && !Array.isArray(record.error)) {
     const nested = (record.error as { message?: unknown }).message;
     if (typeof nested === "string" && nested.trim()) return { message: nested };

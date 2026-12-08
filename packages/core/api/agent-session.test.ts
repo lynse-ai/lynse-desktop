@@ -319,5 +319,8 @@ describe("CloudBase login binding", () => {
     expect(
       parseErrorBody(JSON.stringify({ error: { code: "trace_not_found", message: "对话记录不存在" } })),
     ).toEqual({ message: "对话记录不存在" });
+    expect(
+      parseErrorBody(JSON.stringify({ error: "unauthorized", message: "Invalid gateway Authorization token" })),
+    ).toEqual({ message: "Invalid gateway Authorization token", data: undefined });
   });
 });

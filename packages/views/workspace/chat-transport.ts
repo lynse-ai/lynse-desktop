@@ -1361,6 +1361,7 @@ export class StreamChatTransport implements ChatTransport {
 
         if (!result.receivedFrame && isBusySubmitError(result.error)) {
           if (attempt >= chatPollTiming.maxSubmitRetries) {
+            console.error("[chat-stream] submit failed", chatStreamPath(), result.error);
             emit({ type: "error", message: submitErrorMessage(result.error) });
             return;
           }
@@ -1375,6 +1376,7 @@ export class StreamChatTransport implements ChatTransport {
           isIdentityFailureError(error) ||
           ![0, 404, 405, 408].includes(error.status) && error.status < 500
         )) {
+          console.error("[chat-stream] submit failed", chatStreamPath(), error);
           emit({ type: "error", message: submitErrorMessage(error) });
           return;
         }

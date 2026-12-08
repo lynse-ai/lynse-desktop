@@ -5,6 +5,7 @@
 首次部署：2026-11-11（release /opt/lynse-web-cn/releases/20261111-0218，bundle sha256 89a1e57a…）。
 
 后续发版记录：
+- Web 0.1.3 于 2026-12-08 发布。版本目录为 `releases/20261208-182231-web-0.1.3`，bundle SHA-256 为 `9aab69934c2245d685b3c5e3155e6a82d3696c096737855f3e459de16c635863`。与 www.lynse.ai 同批内容：插件中心/转写模型页（模型按家族分组 + 卡内规格选择，五语言文案）、API 通用错误码回退可读文案、聊天提交失败诊断日志；构建修复 apps/web plugins 页缺 `"use client"` 的 Server Component 构建错误。回滚目标：`releases/20261203-141610-web-0.1.2`。
 - Web 0.1.2 于 2026-12-03 发布。版本目录为 `releases/20261203-141610-web-0.1.2`，bundle SHA-256 为 `0dcbb1b11f3fe5eb8540df9deafe2bed4fc798a31873ad57bc1ed3ef9ee9ddb3`。MCP CN 连接器 zip 升级 0.2.3（lynse-mcp 0.2.3 候选：连接器 version 0.2.3 + server-side OAuth 元数据，端点 `https://mcp.lynse.cn/mcp`），`MCP_CN_VERSION` 同步 0.2.3，downloads 保留 0.2.2 与 CLI 1.8.8–1.8.12 旧链接。本次走 OSS 中转 + 云助手（阿里云 OAuth 凭据 11-27 过期，重新授权后执行；本机已无可登录该 ECS 的 SSH 密钥）。回滚目标：`releases/20261125-locale-only`。
 - Web 0.1.1 于 2026-11-19 发布。版本目录为 `releases/20261119-185530-web-0.1.1`，bundle SHA-256 为 `f2efdd2a7488b73d9eca90a27bc5d13ae5b2c94e9093a041619088a873c94df4`。更新 MCP 0.2.2 和 CLI 1.8.12 接入指引，在「我的授权」与 CLI 指南中提供设备授权入口。
 - 2026-11-18：releases/20261118-1443，bundle sha256 683aba51…（620f1dce + 工作区 locales 两文案：静默自停 60s→90s、录音卡插件描述改设备页入口；Apple 登录全量代码随包，Apple 后台 Return URL 已绑定 api.lynse.cn。本次 SSH 直传 ECS，未走 OSS 中转——安全组 22 已开）。

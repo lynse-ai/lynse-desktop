@@ -1,8 +1,6 @@
-import { PluginCenterPage } from "@lynse/views/plugins";
+"use client";
 
-export const metadata = {
-  title: "插件",
-};
+import { PluginCenterPage } from "@lynse/views/plugins";
 
 export default function PluginsRoute() {
   return <PluginCenterPage />;

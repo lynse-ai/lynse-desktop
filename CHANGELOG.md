@@ -20,6 +20,30 @@
 > that work plus the todo card redesign shipped together as 1.2.7. The number
 > returned to service with the 2026-12-05 release below.
 
+## 1.3.3 (2026-12-09)
+
+### New Features
+
+- A lighter chat box: the composer is now a single-line floating capsule that grows as you type more lines, and the welcome state (greeting, input and quick prompts) sits vertically centered. The model picker and in-box shortcut hints are gone; the domestic edition keeps the "Lynse | WorkBuddy" segmented switch inside the chat, while the international edition hides WorkBuddy (including its settings authorization card) and falls back to Lynse automatically.
+- Thumbs-down now captures feedback on the spot: a quick attribution tag panel opens right after a dislike, and each tag is written through to Langfuse so reactions stay traceable per reply.
+
+### Fixed
+
+- Meeting summaries with recording mark photos load instantly: embedded photos render as server-resized thumbnails, and the full-size original only downloads when you open it in the new fullscreen viewer (wheel / pinch zoom, drag to pan, Esc to close).
+- Clicking a regular photo in a summary opens the zoom viewer instead of the mind map — only the mind map image opens the mind map dialog.
+- Mark photos inside older summaries no longer break after their temporary download links expire; expired links self-heal and the stored note keeps its original URLs.
+
+### 新功能
+
+- 更轻的聊天输入框：输入框升级为单行悬浮胶囊，多行输入自适应撑开；新对话的欢迎语、输入框与快捷建议整体垂直居中。移除模型选择器与框内快捷键提示；国内版聊天内保留「小灵同学 | WorkBuddy」分段切换，海外版隐藏 WorkBuddy（含设置页授权卡片）并自动回退小灵同学。
+- 点踩即时记分：点踩后立即弹出快捷归因标签面板，标签随会话写入 Langfuse，反馈可按条追溯。
+
+### 错误修复
+
+- 带标记图片的会议总结秒开：正文图片以服务端缩略图渲染，点开新的全屏查看器（滚轮/捏合缩放、拖拽平移、Esc 关闭）时才下载原图。
+- 修复点击总结里任意图片都会弹出思维导图的问题——现在只有思维导图图片会打开导图弹窗，普通照片打开缩放查看器。
+- 修复旧总结里标记图片的临时下载链接过期后裂图的问题：过期链接自愈，存储的正文保持原始链接不变。
+
 ## 1.3.2 (2026-12-09)
 
 ### Improvements

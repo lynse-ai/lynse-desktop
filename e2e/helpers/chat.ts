@@ -35,11 +35,14 @@ export function stopButton(page: Page): Locator {
   return page.locator('button[title="Stop"], button[aria-label="Stop"]');
 }
 
-/** Quick-prompt chips by i18n key → English label (chat/page.tsx QUICK_PROMPTS). */
+/** Quick-prompt chips by i18n key → English accessible name (chat/page.tsx QuickPromptStrip). */
 export const quickPromptLabels: Record<string, string | RegExp> = {
   "chat.suggestion_summary": /^Meeting summary /,
   "chat.quick_minutes": /^Meeting minutes /,
-  "chat.suggestion_actions": "Find key decisions and action items",
+  // Skill chips concatenate the skill label and the instruction body into the
+  // accessible name ("Key actions Find every key decision …"), so match the
+  // label prefix instead of the bare prompt text.
+  "chat.suggestion_actions": /^Key actions /,
   "chat.quick_todos": /^To-do list /,
   "chat.suggestion_notes": /^Note digest /,
   "chat.quick_plan": /^Action plan /,

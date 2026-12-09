@@ -42,13 +42,28 @@ test("history reverses continuously, stays aligned and preserves the draft and l
 
   const gaps = await page.evaluate(async () => {
     const drawer = document.querySelector("#chat-history")!;
-    const content = document.querySelector(".chat-history-offset")!;
-    const composer = document.querySelectorAll(".chat-history-offset")[1]!;
+    // The capsule rework pushes ONE shared .chat-history-offset wrapper (the
+    // 14rem drawer margin lands on it), while the content and composer
+    // columns center themselves inside it — the composer capsule is even
+    // narrower on an empty chat (max-w-3xl vs max-w-4xl) by design. So the
+    // drawer couples to the wrapper edge, and the columns only have to ride
+    // along rigidly.
+    const wrapper = document.querySelector(".chat-history-offset")!;
+    const columns = document.querySelectorAll(".chat-history-offset .lyse-chat-column");
+    const content = columns[0]!;
+    const composer = columns[1]!;
     const gaps: number[] = [];
+    let contentOffset: number | null = null;
+    let composerOffset: number | null = null;
     for (let i = 0; i < 20; i++) {
       await new Promise(requestAnimationFrame);
-      gaps.push(Math.abs(drawer.getBoundingClientRect().right - content.getBoundingClientRect().left));
-      gaps.push(Math.abs(content.getBoundingClientRect().left - composer.getBoundingClientRect().left));
+      gaps.push(Math.abs(drawer.getBoundingClientRect().right - wrapper.getBoundingClientRect().left));
+      const contentDelta = content.getBoundingClientRect().left - wrapper.getBoundingClientRect().left;
+      const composerDelta = composer.getBoundingClientRect().left - wrapper.getBoundingClientRect().left;
+      if (contentOffset === null) contentOffset = contentDelta;
+      else gaps.push(Math.abs(contentDelta - contentOffset));
+      if (composerOffset === null) composerOffset = composerDelta;
+      else gaps.push(Math.abs(composerDelta - composerOffset));
     }
     return gaps;
   });

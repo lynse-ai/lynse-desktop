@@ -141,16 +141,17 @@ test("beta lynclaw templates summarize the transcript into persisted summary tab
   await expect(page.getByRole("heading", { name: "HTML recap", exact: true })).toBeVisible();
 
   // Deleting a lynclaw tab deletes the conclusion behind it.
+  // The delete invalidates the conclusions query, and lynclaw tabs re-render
+  // from whatever that refetch returns — in production the row is gone, so
+  // the mock must reflect the deletion BEFORE the delete fires: the refetch
+  // can outrun any route update placed after the request assertion.
+  mockServer.setRoute("GET /api/business/file/conclusion/list", {
+    body: [...baseConclusions, insertedMarkdown],
+  });
   await page.getByRole("button", { name: HTML_TAB, exact: true }).click();
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Delete summary" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(mockServer.lastRequest({ method: "DELETE", path: "/api/business/file/conclusion/conclusion-lynclaw-2" })).toBeDefined();
-  // The delete invalidates the conclusions query, and lynclaw tabs re-render
-  // from whatever that refetch returns — in production the row is gone, so
-  // the mock must reflect the deletion or the tab resurrects mid-assertion.
-  mockServer.setRoute("GET /api/business/file/conclusion/list", {
-    body: [...baseConclusions, insertedMarkdown],
-  });
   await expect(page.getByRole("button", { name: HTML_TAB, exact: true })).toHaveCount(0);
 });

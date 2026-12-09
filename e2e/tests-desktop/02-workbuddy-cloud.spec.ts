@@ -1,5 +1,12 @@
 import { test, expect, openWorkspace } from "../fixtures/desktop-fixture";
 
+// WorkBuddy is gated on the CN edition since the capsule-composer rework, and
+// the desktop E2E boots intl by default (UTC timezone, en-US locale) — pin the
+// edition before the app boots or the WorkBuddy surfaces never render.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("lynse_edition", "cn"));
+});
+
 test("WorkBuddy settings can reset a profile-only binding locally", async ({ page, mockServer }) => {
   mockServer.setRoute("GET /api/auth/workbuddy/token", { envelope: true, body: {
     authorized: true, openId: "mock-old-account", scope: "user.profile.readable",
@@ -104,8 +111,9 @@ test("WorkBuddy cloud streams, reuses tasks, answers approvals and restores hist
     hooks.setCommand("workbuddy_acp_close", (args) => { connections.delete(String(args.handle)); return null; });
   });
   await page.getByRole("complementary").getByRole("button", { name: "AI Chat", exact: true }).click();
-  await page.getByRole("button", { name: "Switch assistant" }).click();
-  await page.getByRole("menuitem", { name: "WorkBuddy Cloud" }).click();
+  // The title-bar switcher went away with the capsule rework: the empty chat
+  // now hosts a segmented "Switch assistant" group with per-assistant buttons.
+  await page.getByRole("button", { name: "WorkBuddy Cloud" }).click();
   const composer = page.getByRole("textbox").last();
   await expect(composer).toBeEnabled();
   await composer.fill("cloud-one"); await composer.press("Enter");

@@ -20,6 +20,20 @@
 > that work plus the todo card redesign shipped together as 1.2.7. The number
 > returned to service with the 2026-12-05 release below.
 
+## 1.3.2 (2026-12-09)
+
+### Improvements
+
+- Steadier thinking display: streaming thoughts no longer expand a large box and snap it shut — thinking stays a single calm line with a live trailing preview of the latest thought, and expands on demand into a readable, scrollable view.
+- Unified work timeline: thinking and tool calls in a reply now merge into one collapsible work group that rolls smoothly through the current step while running, and settles into a one-line semantic summary such as "thought for 3s · read 2 items, ran 1 command".
+- Quieter tool rows: target summaries use the regular UI font, details appear on hover, and only the running verb shimmers while icons stay still; the assistant sidebar no longer draws the work timeline above the avatar.
+
+### 改进
+
+- 更稳的思考展示：流式思考不再先撑开大框再猛然收起——思考保持单行并实时追尾最新一行内容，需要时点开即可在可滚动的视图中阅读完整推理。
+- 统一工作过程时间线：回复中的思考与工具调用合并为同一个可折叠工作组，执行中平滑滚动播报当前步骤，结束后归纳为一行语义摘要（如「思考 3 秒 · 已查阅 2 项，已执行 1 项」）。
+- 更安静的工具行：目标摘要回归正文无衬线字体，详情悬停才露出，仅运行中的动词带扫光、图标保持静止；侧边栏助手面板不再把工作过程画在头像上方。
+
 ## 1.3.1 (2026-12-08)
 
 ### New Features

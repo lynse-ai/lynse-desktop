@@ -31,11 +31,13 @@ import {
 } from "../icons";
 import { Button } from "@lynse/ui/components/ui/button";
 import { Textarea } from "@lynse/ui/components/ui/textarea";
+import { cn } from "@lynse/ui/lib/utils";
 import { useAutoScroll } from "@lynse/ui/hooks/use-auto-scroll";
 import { ChatReplyBody } from "./chat-reply-body";
 import { ChatHumanSupportCard } from "./chat-human-support-card";
 import { toast } from "sonner";
 import { AssistantAvatar } from "../assistant";
+import { getEffectiveEdition } from "@lynse/core/config";
 import { useTranslation } from "@lynse/core/i18n/react";
 import {
   getWorkBuddyToken,
@@ -53,8 +55,6 @@ import {
   stripSkillMarker,
   type PendingChipBadge,
 } from "../workspace/chat-skill-ref";
-import { ChatModelPicker } from "../workspace/model-picker";
-import { isBetaFeaturesUnlocked } from "../feature-flags";
 import { useInsertConclusion, useNotes, fetchFileDetail } from "../workspace/hooks/use-files";
 import { useFolders } from "../workspace/hooks/use-folders";
 import { getWorkspaceState } from "../workspace/store";
@@ -81,7 +81,6 @@ import {
   type AttachmentDraft,
 } from "./chat-attachment-upload";
 import { ChatHistorySidebar } from "./chat-history-sidebar";
-import { AssistantSwitcher } from "./assistant-switcher";
 import { useComposerDraft } from "./use-composer-draft";
 import { TitleBarSlot } from "../layout/app-title-bar";
 import { MentionChips, MentionPicker } from "./chat-mention-picker";
@@ -138,11 +137,19 @@ export function ChatPage() {
     setActiveAssistant,
   } = useChat();
   const [input, setInput] = useComposerDraft(activeConversationId, activeAssistant);
-  const isWorkBuddy = activeAssistant === "workbuddy";
+  const workBuddyEnabled = getEffectiveEdition() === "cn";
+  const isWorkBuddy = workBuddyEnabled && activeAssistant === "workbuddy";
   const images = useChatImages(`${activeAssistant}:${activeConversationId ?? "new"}`);
   const isWorkBuddyCloud = isWorkBuddy && hasWorkBuddyAcpBridge();
   const showHistory = historyOpen && (!isWorkBuddy || isWorkBuddyCloud);
+  const isEmptyChat = messages.length === 0 && !isLoading;
   const { pinnedToBottom, scrollToBottom } = useAutoScroll(scrollRef, { resetKey: activeConversationId });
+
+  useEffect(() => {
+    if (!workBuddyEnabled && activeAssistant === "workbuddy") {
+      setActiveAssistant("lynse");
+    }
+  }, [workBuddyEnabled, activeAssistant, setActiveAssistant]);
 
   useLayoutEffect(() => {
     const page = pageRef.current;
@@ -214,9 +221,9 @@ export function ChatPage() {
   }, [isWorkBuddyCloud]);
 
   useEffect(() => {
-    if (activeAssistant !== "workbuddy") return;
+    if (!isWorkBuddy) return;
     return checkWorkBuddyAuth();
-  }, [activeAssistant, checkWorkBuddyAuth]);
+  }, [isWorkBuddy, checkWorkBuddyAuth]);
 
   // A turn that failed on authorization flips the banner on immediately.
   useEffect(() => {
@@ -647,6 +654,27 @@ export function ChatPage() {
     }
   };
 
+  const handleSelectQuickPrompt = (chip: QuickPrompt) => {
+    const resolved = resolveChipSkillMarker(chip.label, chip.prompt);
+    const body = resolved?.body ?? chip.prompt;
+    // Skill-backed chips (explicit `skill://` markers or inferred
+    // built-in skills on server recommendations) park their
+    // canonical `[Label](skill://slug)` shortcut to re-attach on
+    // send; plain server chips park only their title with no marker.
+    setPendingChipBadge(
+      resolved
+        ? { label: resolved.label, marker: resolved.marker }
+        : chip.accent
+          ? { label: chip.label, marker: null }
+          : null,
+    );
+    setInput(body);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(body.length, body.length);
+    });
+  };
+
   return (
     <div
       ref={pageRef}
@@ -661,22 +689,9 @@ export function ChatPage() {
       }}
     >
       {/* Page chrome lives in the unified app title bar via the slot:
-          assistant switcher centered (like the original chat header), the
-          history-drawer toggle on the left of the bar, new-chat on the right. */}
+          the history-drawer toggle on the left of the bar, new-chat on the
+          right. Assistant switching lives in the empty-state segmented pill. */}
       <TitleBarSlot
-        title={
-          <>
-            <AssistantSwitcher
-              activeAssistant={activeAssistant}
-              onSelect={setActiveAssistant}
-              disabled={isLoading}
-            />
-            {isLoading && (
-              <span className="size-1.5 animate-pulse rounded-full bg-primary" aria-hidden="true" />
-            )}
-          </>
-        }
-        titleAlign="center"
         middleToggle={
           (!isWorkBuddy || isWorkBuddyCloud)
             ? {
@@ -722,73 +737,77 @@ export function ChatPage() {
         />
       </aside>
 
-      <div className="chat-history-offset relative min-h-0 min-w-0 flex-1">
-        <main
-          ref={scrollRef}
-          className="h-full overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
-        >
-        {isLegacyWorkBuddy && <p className="mx-auto max-w-4xl px-6 py-3 text-sm text-muted-foreground">{t("workbuddy.cloud_legacy_history")}</p>}
-        {isWorkBuddy && wbAuth !== "ok" && (
-          <div className="mx-auto w-full max-w-4xl px-6 pt-6">
-            <div className="flex items-start gap-3 rounded-xl border border-border bg-card px-4 py-3.5">
-              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                <WorkBuddy className="size-4 text-primary" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground">
-                  {t("chat.assistant_workbuddy")}
-                </p>
-                <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                  {t("chat.workbuddy_not_authorized")}
-                </p>
-                <div className="mt-2.5 flex items-center gap-2">
-                  {wbAuthorizing ? (
-                    <>
-                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Loader2 className="size-3 animate-spin" />
-                        {t("chat.workbuddy_authorize_waiting")}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs text-muted-foreground"
-                        onClick={cancelWorkBuddyAuthorize}
-                      >
-                        {t("workbuddy.authorize_cancel")}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button size="sm" className="h-7 px-3 text-xs" onClick={() => void startWorkBuddyAuthorize()}>
-                        {t("chat.workbuddy_authorize")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs text-muted-foreground"
-                        onClick={checkWorkBuddyAuth}
-                      >
-                        <RefreshCw className="size-3" />
-                        {t("chat.workbuddy_recheck")}
-                      </Button>
-                    </>
-                  )}
+      <div className="chat-history-offset relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className={cn("relative min-h-0", isEmptyChat ? "flex flex-1 flex-col justify-end" : "flex-1")}>
+          <main
+            ref={scrollRef}
+            className={cn(
+              "overflow-y-auto overscroll-contain [scrollbar-gutter:stable]",
+              isEmptyChat ? "flex max-h-full w-full flex-col items-center justify-end pt-6 pb-5" : "h-full",
+            )}
+          >
+          {isLegacyWorkBuddy && <p className="mx-auto max-w-4xl px-6 py-3 text-sm text-muted-foreground">{t("workbuddy.cloud_legacy_history")}</p>}
+          {isWorkBuddy && wbAuth !== "ok" && (
+            <div className={cn("mx-auto w-full px-6", isEmptyChat ? "max-w-3xl pb-4" : "max-w-4xl pt-6")}>
+              <div className="flex items-start gap-3 rounded-xl border border-border bg-card px-4 py-3.5">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                  <WorkBuddy className="size-4 text-primary" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-foreground">
+                    {t("chat.assistant_workbuddy")}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                    {t("chat.workbuddy_not_authorized")}
+                  </p>
+                  <div className="mt-2.5 flex items-center gap-2">
+                    {wbAuthorizing ? (
+                      <>
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Loader2 className="size-3 animate-spin" />
+                          {t("chat.workbuddy_authorize_waiting")}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-muted-foreground"
+                          onClick={cancelWorkBuddyAuthorize}
+                        >
+                          {t("workbuddy.authorize_cancel")}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button size="sm" className="h-7 px-3 text-xs" onClick={() => void startWorkBuddyAuthorize()}>
+                          {t("chat.workbuddy_authorize")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-muted-foreground"
+                          onClick={checkWorkBuddyAuth}
+                        >
+                          <RefreshCw className="size-3" />
+                          {t("chat.workbuddy_recheck")}
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        )}
-        {messages.length === 0 && !isLoading ? (
-          isWorkBuddy ? (
-            <EmptyChat
-              icon={<WorkBuddy className="size-10 text-primary/70" />}
-              title={t("chat.assistant_workbuddy")}
-              hint={t(isWorkBuddyCloud ? "workbuddy.cloud_history_hint" : "chat.workbuddy_history_hint")}
-            />
+          )}
+          {isEmptyChat ? (
+            isWorkBuddy ? (
+              <EmptyChat
+                icon={<WorkBuddy className="size-10 text-primary/70" />}
+                title={t("chat.assistant_workbuddy")}
+                hint={t(isWorkBuddyCloud ? "workbuddy.cloud_history_hint" : "chat.workbuddy_history_hint")}
+              />
+            ) : (
+              <EmptyChat />
+            )
           ) : (
-            <EmptyChat />
-          )
-        ) : (
           <div className="lyse-chat-column mx-auto w-full max-w-4xl space-y-6 px-6 py-6">
             {messages.map((message, index) => {
               const prevUserMessage =
@@ -889,196 +908,231 @@ export function ChatPage() {
               );
             })}
           </div>
-        )}
-      </main>
-
-        <AnimatePresence>
-          {!pinnedToBottom && (
-            <motion.button
-              type="button"
-              onClick={scrollToBottom}
-              initial={{ opacity: 0, y: reduceMotion ? 0 : 8, x: "-50%" }}
-              animate={{ opacity: 1, y: 0, x: "-50%" }}
-              exit={{ opacity: 0, y: reduceMotion ? 0 : 8, x: "-50%" }}
-              transition={{ duration: 0.15, ease: "easeOut" }}
-              className="absolute bottom-4 left-1/2 z-10 flex size-8 items-center justify-center rounded-full border border-border/70 bg-background/95 text-muted-foreground shadow-md backdrop-blur transition-colors hover:border-primary/30 hover:text-foreground"
-              aria-label={t("chat.scroll_to_bottom")}
-            >
-              <ArrowDown className="size-4" />
-            </motion.button>
           )}
-        </AnimatePresence>
-      </div>
+        </main>
 
-      <div
-        className="chat-history-offset pointer-events-none shrink-0 bg-background/95 pb-3 pt-2 dark:bg-background/75 dark:backdrop-blur-xl"
-      >
-        <div className="lyse-chat-column pointer-events-auto mx-auto w-full max-w-4xl px-6">
-          {!isWorkBuddy && (
-            <QuickPromptStrip
-              prompts={quickPrompts}
-              onSelect={(chip) => {
-                const resolved = resolveChipSkillMarker(chip.label, chip.prompt);
-                const body = resolved?.body ?? chip.prompt;
-                // Skill-backed chips (explicit `skill://` markers or inferred
-                // built-in skills on server recommendations) park their
-                // canonical `[Label](skill://slug)` shortcut to re-attach on
-                // send; plain server chips park only their title with no marker.
-                setPendingChipBadge(
-                  resolved
-                    ? { label: resolved.label, marker: resolved.marker }
-                    : chip.accent
-                      ? { label: chip.label, marker: null }
-                      : null,
-                );
-                setInput(body);
-                requestAnimationFrame(() => {
-                  textareaRef.current?.focus();
-                  textareaRef.current?.setSelectionRange(body.length, body.length);
-                });
-              }}
-              disabled={isLoading}
-            />
-          )}
-          <div className="chat-composer relative rounded-2xl border p-2.5 transition-all">
-            {!isWorkBuddy && mentionDetection && (
-              <div className="absolute bottom-full left-0 right-0 z-30 mb-2">
-                <MentionPicker
-                  trigger={mentionDetection.trigger}
-                  options={mentionOptions}
-                  activeIndex={mentionState.index}
-                  onPick={pickMention}
-                  onHover={(index) => setMentionState((prev) => ({ ...prev, index }))}
-                />
-              </div>
+          <AnimatePresence>
+            {!isEmptyChat && !pinnedToBottom && (
+              <motion.button
+                type="button"
+                onClick={scrollToBottom}
+                initial={{ opacity: 0, y: reduceMotion ? 0 : 8, x: "-50%" }}
+                animate={{ opacity: 1, y: 0, x: "-50%" }}
+                exit={{ opacity: 0, y: reduceMotion ? 0 : 8, x: "-50%" }}
+                transition={{ duration: 0.15, ease: "easeOut" }}
+                className="absolute bottom-4 left-1/2 z-10 flex size-8 items-center justify-center rounded-full border border-border/70 bg-background/95 text-muted-foreground shadow-md backdrop-blur transition-colors hover:border-primary/30 hover:text-foreground"
+                aria-label={t("chat.scroll_to_bottom")}
+              >
+                <ArrowDown className="size-4" />
+              </motion.button>
             )}
-            {!isWorkBuddy && (
-              <MentionChips
-                mentions={activeChips}
-                onRemove={removeMention}
-                skill={pendingChipBadge ? { label: pendingChipBadge.label } : undefined}
-                onRemoveSkill={() => setPendingChipBadge(null)}
+          </AnimatePresence>
+        </div>
+
+        <div
+          className={cn(
+            "pointer-events-none shrink-0 bg-background/95 dark:bg-background/75 dark:backdrop-blur-xl",
+            isEmptyChat ? "flex flex-[1.15] flex-col justify-start pb-6 pt-1" : "pb-3 pt-2",
+          )}
+        >
+          <div className={cn("lyse-chat-column pointer-events-auto mx-auto w-full px-6", isEmptyChat ? "max-w-3xl" : "max-w-4xl")}>
+            {!isEmptyChat && !isWorkBuddy && (
+              <QuickPromptStrip
+                prompts={quickPrompts}
+                onSelect={handleSelectQuickPrompt}
+                disabled={isLoading}
               />
             )}
-            {!isWorkBuddy && <ChatImageTray images={images} />}
-            <Textarea
-              ref={textareaRef}
-              value={input}
-              onPaste={isWorkBuddy ? undefined : images.onPaste}
-              onChange={(event) => {
-                const value = event.target.value;
-                setInput(value);
-                // Wiping the draft drops the pending skill marker with it.
-                if (!value.trim()) setPendingChipBadge(null);
-                syncMentionDetection(value, event.target.selectionStart ?? value.length);
-              }}
-              onSelect={(event) => {
-                const target = event.currentTarget;
-                syncMentionDetection(target.value, target.selectionStart ?? target.value.length);
-              }}
-              onKeyDown={(event) => {
-                if (mentionDetection && mentionOptions.length > 0) {
-                  if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    setMentionState((prev) => ({
-                      ...prev,
-                      index: (prev.index + 1) % mentionOptions.length,
-                    }));
-                    return;
-                  }
-                  if (event.key === "ArrowUp") {
-                    event.preventDefault();
-                    setMentionState((prev) => ({
-                      ...prev,
-                      index: (prev.index - 1 + mentionOptions.length) % mentionOptions.length,
-                    }));
-                    return;
-                  }
-                  if (event.key === "Enter" || event.key === "Tab") {
-                    event.preventDefault();
-                    pickMention(mentionOptions[mentionState.index] ?? mentionOptions[0]!);
-                    return;
-                  }
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    closeMentionPicker();
-                    return;
-                  }
-                }
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  handleSend();
-                }
-              }}
-              placeholder={t("chat.page_placeholder")}
-              className="max-h-40 min-h-12 resize-none border-0 bg-transparent px-2.5 py-1.5 text-[13.5px] leading-relaxed text-foreground shadow-none placeholder:text-muted-foreground/50 focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent"
-              // Stays editable while a response streams so the user can
-              // pre-type; sending is what's blocked (button + handleSend).
-              rows={1}
-              autoFocus
-            />
-            <div className="flex items-center gap-1.5 px-1 pb-0.5 pt-1">
-              <div className="flex items-center gap-0.5">
-                {!isWorkBuddy && <ChatImagePicker key={images.scope} onFiles={files => { void images.add(files); }} disabled={images.reading} />}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-7.5 rounded-lg border-0 bg-transparent text-muted-foreground/75 shadow-none transition-colors hover:bg-muted hover:text-foreground dark:hover:bg-white/[0.06]"
-                  title={t("chat.microphone")}
-                  aria-label={t("chat.microphone")}
-                >
-                  <Mic className="size-4" strokeWidth={1.8} />
-                </Button>
+            <div className="chat-composer relative rounded-[28px] border">
+              {!isWorkBuddy && mentionDetection && (
+                <div className="absolute bottom-full left-0 right-0 z-30 mb-2.5">
+                  <MentionPicker
+                    trigger={mentionDetection.trigger}
+                    options={mentionOptions}
+                    activeIndex={mentionState.index}
+                    onPick={pickMention}
+                    onHover={(index) => setMentionState((prev) => ({ ...prev, index }))}
+                  />
+                </div>
+              )}
+              {!isWorkBuddy && (
+                <MentionChips
+                  mentions={activeChips}
+                  onRemove={removeMention}
+                  skill={pendingChipBadge ? { label: pendingChipBadge.label } : undefined}
+                  onRemoveSkill={() => setPendingChipBadge(null)}
+                />
+              )}
+              {!isWorkBuddy && <ChatImageTray images={images} />}
+              <div className="flex items-end gap-1.5 px-2.5 py-2">
+                {!isWorkBuddy && (
+                  <ChatImagePicker
+                    key={images.scope}
+                    onFiles={(files) => {
+                      void images.add(files);
+                    }}
+                    disabled={images.reading}
+                    className="size-9 rounded-full border-0 bg-transparent text-foreground/75 shadow-none hover:bg-muted/80 hover:text-foreground dark:hover:bg-white/[0.08]"
+                  />
+                )}
+                <Textarea
+                  ref={textareaRef}
+                  value={input}
+                  onPaste={isWorkBuddy ? undefined : images.onPaste}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setInput(value);
+                    // Wiping the draft drops the pending skill marker with it.
+                    if (!value.trim()) setPendingChipBadge(null);
+                    syncMentionDetection(value, event.target.selectionStart ?? value.length);
+                  }}
+                  onSelect={(event) => {
+                    const target = event.currentTarget;
+                    syncMentionDetection(target.value, target.selectionStart ?? target.value.length);
+                  }}
+                  onKeyDown={(event) => {
+                    if (mentionDetection && mentionOptions.length > 0) {
+                      if (event.key === "ArrowDown") {
+                        event.preventDefault();
+                        setMentionState((prev) => ({
+                          ...prev,
+                          index: (prev.index + 1) % mentionOptions.length,
+                        }));
+                        return;
+                      }
+                      if (event.key === "ArrowUp") {
+                        event.preventDefault();
+                        setMentionState((prev) => ({
+                          ...prev,
+                          index: (prev.index - 1 + mentionOptions.length) % mentionOptions.length,
+                        }));
+                        return;
+                      }
+                      if (event.key === "Enter" || event.key === "Tab") {
+                        event.preventDefault();
+                        pickMention(mentionOptions[mentionState.index] ?? mentionOptions[0]!);
+                        return;
+                      }
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        closeMentionPicker();
+                        return;
+                      }
+                    }
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  placeholder={t("chat.page_placeholder")}
+                  className="max-h-40 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-[7px] text-[14px] leading-[22px] text-foreground shadow-none placeholder:text-muted-foreground/55 focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent"
+                  // Stays editable while a response streams so the user can
+                  // pre-type; sending is what's blocked (button + handleSend).
+                  rows={1}
+                  autoFocus
+                />
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-transparent text-foreground/75 shadow-none transition-[color,background-color,transform] duration-150 hover:bg-muted/80 hover:text-foreground active:scale-[0.96] dark:hover:bg-white/[0.08]"
+                    title={t("chat.microphone")}
+                    aria-label={t("chat.microphone")}
+                  >
+                    <Mic className="size-[18px]" strokeWidth={1.75} />
+                  </Button>
+                  {isLoading ? (
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="size-9 rounded-full border-primary/25 bg-primary/10 text-primary shadow-none transition-[color,background-color,border-color,transform] duration-150 hover:bg-primary/15 active:scale-[0.96]"
+                      onClick={stopStreaming}
+                      title={t("chat.stop")}
+                      aria-label={t("chat.stop")}
+                    >
+                      <Square className="size-3.5 fill-current" />
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="icon"
+                      className="size-9 rounded-full bg-primary text-primary-foreground shadow-sm transition-[color,background-color,opacity,transform] duration-150 hover:bg-primary/90 active:scale-[0.96] disabled:bg-primary/15 disabled:text-primary/45 disabled:opacity-100 disabled:shadow-none dark:disabled:bg-primary/20 dark:disabled:text-primary/45"
+                      onClick={() => handleSend()}
+                      disabled={
+                        !chatReady ||
+                        (!input.trim() && !images.drafts.length) ||
+                        images.reading ||
+                        hasUploadingAttachments ||
+                        (isWorkBuddy && (wbAuth !== "ok" || wbAuthorizing || isLegacyWorkBuddy))
+                      }
+                      title={t("chat.send")}
+                      aria-label={t("chat.send")}
+                    >
+                      <ArrowUp className="size-[18px]" strokeWidth={2} />
+                    </Button>
+                  )}
+                </div>
               </div>
-              <span className="ml-1 min-w-0 flex-1 truncate text-3xs text-muted-foreground/50 dark:text-muted-foreground/60 select-none">
-                {!chatReady
-                  ? t("workspace.loading")
-                  : isLoading
+            </div>
+            {isEmptyChat && workBuddyEnabled && (
+              <div className="mt-3.5 flex justify-center">
+                <div
+                  role="group"
+                  aria-label={t("chat.switch_assistant")}
+                  className="inline-flex items-center rounded-full border border-border/60 bg-muted/55 p-0.5 shadow-2xs"
+                >
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    aria-pressed={!isWorkBuddy}
+                    onClick={() => setActiveAssistant("lynse")}
+                    className={cn(
+                      "rounded-full px-3.5 py-1 text-xs font-medium transition-[background-color,color,box-shadow] duration-150",
+                      !isWorkBuddy
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {t("chat.assistant_lynse")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    aria-pressed={isWorkBuddy}
+                    onClick={() => setActiveAssistant("workbuddy")}
+                    className={cn(
+                      "rounded-full px-3.5 py-1 text-xs font-medium transition-[background-color,color,box-shadow] duration-150",
+                      isWorkBuddy
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {t(hasWorkBuddyAcpBridge() ? "chat.assistant_workbuddy_cloud" : "chat.assistant_workbuddy")}
+                  </button>
+                </div>
+              </div>
+            )}
+            {isEmptyChat && !isWorkBuddy && (
+              <QuickPromptStrip
+                prompts={quickPrompts}
+                onSelect={handleSelectQuickPrompt}
+                disabled={isLoading}
+                centered
+                className="mt-3.5 mb-0"
+              />
+            )}
+            <p className="mt-2.5 text-center text-3xs text-muted-foreground/55 select-none">
+              {!chatReady
+                ? t("workspace.loading")
+                : isLoading
                   ? t("chat.responding")
                   : hasUploadingAttachments
                     ? t("chat.attachment_uploading")
-                    : isWorkBuddy
-                      ? t("chat.input_hint_workbuddy")
-                      : t("chat.input_hint")}
-              </span>
-              {/* Beta surface: hidden in official builds (feature-flags). */}
-              {!isWorkBuddy && isBetaFeaturesUnlocked() && <ChatModelPicker />}
-              {isLoading ? (
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="outline"
-                  className="size-8 rounded-full border-border/80 bg-background text-foreground shadow-none transition-colors hover:bg-muted"
-                  onClick={stopStreaming}
-                  title={t("chat.stop")}
-                  aria-label={t("chat.stop")}
-                >
-                  <Square className="size-3 fill-current" />
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  size="icon"
-                  className="size-8 rounded-full bg-foreground text-background shadow-none transition-all hover:bg-foreground/85 active:scale-95 disabled:bg-muted/40 disabled:text-muted-foreground/30 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
-                  onClick={() => handleSend()}
-                  disabled={
-                    !chatReady || (!input.trim() && !images.drafts.length) ||
-                    images.reading ||
-                    hasUploadingAttachments ||
-                    (isWorkBuddy && (wbAuth !== "ok" || wbAuthorizing || isLegacyWorkBuddy))
-                  }
-                  title={t("chat.send")}
-                  aria-label={t("chat.send")}
-                >
-                  <ArrowUp className="size-4" strokeWidth={2} />
-                </Button>
-              )}
-            </div>
+                    : t("chat.disclaimer")}
+            </p>
           </div>
-          <p className="mt-2 text-center text-3xs text-muted-foreground/60 select-none">
-            {t("chat.disclaimer")}
-          </p>
         </div>
       </div>
     </div>
@@ -1137,10 +1191,14 @@ function QuickPromptStrip({
   prompts,
   onSelect,
   disabled,
+  centered,
+  className,
 }: {
   prompts: QuickPrompt[];
   onSelect: (chip: QuickPrompt) => void;
   disabled?: boolean;
+  centered?: boolean;
+  className?: string;
 }) {
   const { t } = useTranslation();
   const stripRef = useRef<HTMLDivElement>(null);
@@ -1185,9 +1243,11 @@ function QuickPromptStrip({
 
   return (
     <div
-      className={`mb-2 flex items-center gap-1 transition-opacity duration-200 ${
-        disabled ? "pointer-events-none opacity-40" : "opacity-100"
-      }`}
+      className={cn(
+        "mb-2 flex items-center gap-1 transition-opacity duration-200",
+        disabled ? "pointer-events-none opacity-40" : "opacity-100",
+        className,
+      )}
     >
       {canScrollLeft && (
         <button
@@ -1203,7 +1263,10 @@ function QuickPromptStrip({
       <div
         ref={stripRef}
         onScroll={updateScrollState}
-        className="no-scrollbar -mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 pb-0.5"
+        className={cn(
+          "no-scrollbar -mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 pb-0.5",
+          centered && !canScrollLeft && !canScrollRight && "justify-center",
+        )}
         style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
       >
         {prompts.map((prompt) => (
@@ -1267,12 +1330,12 @@ function EmptyChat({
   const { t } = useTranslation();
 
   return (
-    <div className="relative mx-auto flex min-h-full w-full max-w-4xl flex-col items-center justify-center overflow-hidden px-6 py-8 text-center">
-      {icon ?? <AssistantAvatar size={72} className="relative mb-4" />}
-      <h1 className="relative text-xl font-semibold tracking-tight text-foreground">
+    <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center justify-center overflow-hidden px-6 py-2 text-center">
+      {icon ?? <AssistantAvatar size={64} className="relative mb-3" />}
+      <h1 className="relative text-2xl font-semibold tracking-tight text-foreground">
         {title ?? t("chat.welcome_title")}
       </h1>
-      <p className="relative mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+      <p className="relative mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">
         {hint ?? t("chat.page_description")}
       </p>
     </div>

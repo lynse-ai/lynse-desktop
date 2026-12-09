@@ -10,6 +10,7 @@ import {
 } from "@lynse/ui/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@lynse/ui/components/ui/card";
 import { Button } from "@lynse/ui/components/ui/button";
+import { getEffectiveEdition } from "@lynse/core/config";
 import { useTranslation } from "@lynse/core/i18n/react";
 import { useNavigation } from "../navigation";
 import {
@@ -173,7 +174,7 @@ export function SettingsDialogContent({
             <Button size="sm" variant="outline" onClick={() => { onOpenChange(false); navigation.push("/memory/manage"); }}>{t("memory_manager.title")}</Button>
           </CardContent>
         </Card>}
-        <WorkBuddyConfigCard />
+        {getEffectiveEdition() === "cn" && <WorkBuddyConfigCard />}
         <McpConfigCard />
         <McpConsoleCard />
       </>

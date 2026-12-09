@@ -26,6 +26,7 @@ import { AssistantWorkTimeline, TurnStatusRow } from "../../chat/chat-reasoning"
 import { FollowUpChips } from "../../chat/chat-follow-ups";
 import { ChatSources } from "../../chat/chat-sources";
 import { ChatMessageFeedback } from "../../chat/chat-message-feedback";
+import "../../chat/chat-layout.css";
 
 export function ChatPanel() {
   const selectedItemId = useWorkspaceStore((s) => s.selectedItemId);
@@ -369,40 +370,50 @@ export function ChatPanel() {
       </div>
 
       {/* Composer */}
-      <div className="flex shrink-0 flex-col border-t border-border" style={{ padding: "8px 12px" }}>
-        <ChatImageTray images={images} />
-        <div className="flex w-full items-end gap-2">
-          <ChatImagePicker key={images.scope} onFiles={files => { void images.add(files); }} disabled={!selectedItemId || images.reading} />
-          <div className="min-w-0 flex-1">
-            <Input
-              value={input}
-              onPaste={images.onPaste}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
-              placeholder={t("workspace.chat_placeholder")}
-              disabled={!chatReady || !selectedItemId}
-              className="h-8 text-xs"
-            />
-          </div>
-          {viewLoading ? (
-            <Button size="icon" variant="destructive" className="size-8 shrink-0" onClick={stopStreaming} style={{ borderRadius: 8 }} title={t("chat.stop")}>
-              <Square className="size-3.5 fill-current" />
-            </Button>
-          ) : (
-            <Button
-              size="icon"
-              className="size-8 shrink-0"
-              onClick={handleSend}
-              disabled={!selectedItemId || (!input.trim() && !images.drafts.length) || images.reading}
-              style={{
-                background: input.trim() ? "var(--primary)" : "var(--muted)",
-                color: input.trim() ? "var(--primary-foreground)" : "var(--muted-foreground)",
-                borderRadius: 8,
+      <div className="shrink-0 px-3 pb-3 pt-2">
+        <div className="chat-composer flex flex-col rounded-[22px] border">
+          <ChatImageTray images={images} />
+          <div className="flex w-full items-center gap-1.5 px-1.5 py-1.5">
+            <ChatImagePicker
+              key={images.scope}
+              onFiles={(files) => {
+                void images.add(files);
               }}
-            >
-              <Send className="size-3.5" />
-            </Button>
-          )}
+              disabled={!selectedItemId || images.reading}
+              className="size-7.5 rounded-full border-0 bg-transparent text-foreground/75 shadow-none hover:bg-muted/80 hover:text-foreground dark:hover:bg-white/[0.08]"
+            />
+            <div className="min-w-0 flex-1">
+              <Input
+                value={input}
+                onPaste={images.onPaste}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
+                placeholder={t("workspace.chat_placeholder")}
+                disabled={!chatReady || !selectedItemId}
+                className="h-7.5 border-0 bg-transparent px-1 text-xs shadow-none placeholder:text-muted-foreground/55 focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent"
+              />
+            </div>
+            {viewLoading ? (
+              <Button
+                size="icon"
+                variant="outline"
+                className="size-7.5 shrink-0 rounded-full border-primary/25 bg-primary/10 text-primary shadow-none transition-[color,background-color,transform] duration-150 hover:bg-primary/15 active:scale-[0.96]"
+                onClick={stopStreaming}
+                title={t("chat.stop")}
+              >
+                <Square className="size-3 fill-current" />
+              </Button>
+            ) : (
+              <Button
+                size="icon"
+                className="size-7.5 shrink-0 rounded-full bg-primary text-primary-foreground shadow-sm transition-[color,background-color,opacity,transform] duration-150 hover:bg-primary/90 active:scale-[0.96] disabled:bg-primary/15 disabled:text-primary/45 disabled:opacity-100 disabled:shadow-none dark:disabled:bg-primary/20 dark:disabled:text-primary/45"
+                onClick={handleSend}
+                disabled={!selectedItemId || (!input.trim() && !images.drafts.length) || images.reading}
+              >
+                <Send className="size-3.5" />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 

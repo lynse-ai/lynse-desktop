@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ClipboardEvent } from "react";
 import i18next from "i18next";
 import { toast } from "sonner";
 import { Button } from "@lynse/ui/components/ui/button";
+import { cn } from "@lynse/ui/lib/utils";
 import { Camera, FileText, Image as ImageIcon, Plus, Loader2, X } from "../icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@lynse/ui/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@lynse/ui/components/ui/dialog";
@@ -137,7 +138,15 @@ export function useChatImages(conversationKey: string) {
   return { scope, drafts: owner.current === scope ? drafts.filter(image => values.current.includes(image)) : [], reading, add, clear, remove, onPaste };
 }
 
-export function ChatImagePicker({ onFiles, disabled }: { onFiles: (files: File[]) => void; disabled?: boolean }) {
+export function ChatImagePicker({
+  onFiles,
+  disabled,
+  className,
+}: {
+  onFiles: (files: File[]) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
   const album = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -150,8 +159,8 @@ export function ChatImagePicker({ onFiles, disabled }: { onFiles: (files: File[]
     <input ref={album} type="file" accept={CHAT_IMAGE_ACCEPT} multiple hidden aria-label={imageCopy().album} onChange={selected} />
     <input ref={files} type="file" accept={`${CHAT_IMAGE_ACCEPT},${CHAT_DOCUMENT_ACCEPT}`} multiple hidden aria-label={imageCopy().file} onChange={selected} />
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" disabled={disabled}
-        title={imageCopy().add} aria-label={imageCopy().add}><Plus className="size-4" /></Button>} />
+      <PopoverTrigger render={<Button type="button" variant="ghost" size="icon" className={cn("size-8 shrink-0 text-muted-foreground transition-[color,background-color,transform] duration-150 active:scale-[0.96]", className)} disabled={disabled}
+        title={imageCopy().add} aria-label={imageCopy().add}><Plus className="size-[18px]" strokeWidth={1.75} /></Button>} />
       <PopoverContent side="top" align="start" className="w-40 gap-0.5 p-1">
         <Button type="button" variant="ghost" className="justify-start gap-2" onClick={() => { setOpen(false); setCamera(true); }}><Camera className="size-4" />{imageCopy().photo}</Button>
         <Button type="button" variant="ghost" className="justify-start gap-2" onClick={() => { setOpen(false); album.current?.click(); }}><ImageIcon className="size-4" />{imageCopy().album}</Button>

@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ChatPage } from "./page";
+import { setEdition } from "@lynse/core/config";
 
 const chat = vi.hoisted(() => ({
   ready: true,
@@ -10,6 +11,7 @@ const chat = vi.hoisted(() => ({
   isLoading: false,
   conversations: [] as Array<Record<string, unknown>>,
   activeConversationId: null as string | null,
+  activeAssistant: "lynse" as "lynse" | "workbuddy",
   workingConversationIds: [] as string[],
   unreadCount: 0,
   sendMessage: vi.fn(),
@@ -19,6 +21,7 @@ const chat = vi.hoisted(() => ({
   pendingConfirm: null,
   answerConfirm: vi.fn(),
   dismissConfirm: vi.fn(),
+  setActiveAssistant: vi.fn(),
 }));
 
 const mentionData = vi.hoisted(() => ({
@@ -126,15 +129,18 @@ vi.mock("../layout/app-title-bar", () => ({
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.unstubAllGlobals();
   chat.isLoading = false;
   chat.messages = [];
   chat.conversations = [];
   chat.activeConversationId = null;
+  chat.activeAssistant = "lynse";
   chat.sendMessage.mockClear();
   chat.clearMessages.mockClear();
   chat.selectConversation.mockClear();
   chat.stopStreaming.mockClear();
+  chat.setActiveAssistant.mockClear();
   mentionData.notes = [];
   mentionData.folders = [];
   recommendationsMock.data = null;
@@ -607,6 +613,27 @@ describe("ChatPage", () => {
     render(<ChatPage />);
 
     expect(screen.queryByRole("button", { name: "chat.insert_to_note" })).toBeNull();
+  });
+
+  it("omits the model picker from the composer", () => {
+    setEdition("cn");
+    render(<ChatPage />);
+    expect(screen.queryByRole("button", { name: "chat.model_picker_label" })).toBeNull();
+  });
+
+  it("shows the assistant segmented pill in the CN empty state and hides WorkBuddy in intl", () => {
+    setEdition("cn");
+    const { rerender } = render(<ChatPage />);
+    const switcher = screen.getByRole("group", { name: "chat.switch_assistant" });
+    expect(switcher).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "chat.assistant_workbuddy" }));
+    expect(chat.setActiveAssistant).toHaveBeenCalledWith("workbuddy");
+
+    setEdition("intl");
+    chat.activeAssistant = "workbuddy";
+    rerender(<ChatPage />);
+    expect(screen.queryByRole("group", { name: "chat.switch_assistant" })).toBeNull();
+    expect(chat.setActiveAssistant).toHaveBeenCalledWith("lynse");
   });
 });
 

@@ -51,6 +51,7 @@ deploy/www-lynse-ai/deploy.sh "$BUNDLE"
 
 ## 发版记录
 
+- 2026-12-09：bundle 20261209-153002，web 0.1.5。聊天反馈升级（点踩即时记分 + 4 个快捷归因标签面板 + 500 字备注，赞踩原位切换/撤销）；配套后端 lynclaw-pi Langfuse Tracing 与 `/api/feedback/chat-score` 用户反馈 Score 同日上线（CloudRun 版本 139）。验证：/app/ 302、/app/home 200、/app/chat 200、头像 GIF 200。
 - 2026-12-09：bundle 20261209-113913，web 0.1.4。聊天回复工作过程展示重构（思考单行实时追尾、思维链与工具调用统一时间线、完成后一行语义摘要、工具行降噪、侧边栏头像错位修复，与桌面 1.3.2 同批内容）；附件下载拒绝 HTML 兜底页存为损坏 PDF。验证：/app/ 302、/app/home 200、/app/chat 200、头像 GIF 200。
 - 2026-12-08：bundle 20261208-181702，web 0.1.3。插件中心/转写模型页（模型按家族分组 + 卡内规格选择，五语言文案）、API 通用错误码回退可读文案、聊天提交失败诊断日志。构建前修复 plugins 页缺 `"use client"` 导致的 Server Component 构建错误（7b1b08e9）。发版中发现并修复 nginx 片段 `location /app/` 缺 `^~`：revelspark 站点级静态资源正则 location 抢占 `/app/` 下所有 css/js/gif（资源全线 404，bea400c7）；修复前约 2 分钟窗口内的 404 已被 Cloudflare 边缘缓存（max-age=14400），需控制台清缓存或等 ~4h 自然过期。
 - 2026-11-25：bundle 20261125-225617。新增桌面国际版 Google 登录**独立授权窗口中继页** `/app/auth/google-desktop`（桌面 `google_auth_window` 开窗 → 页面内跑 Firebase signInWithRedirect 往返 → done 标记 `/app/auth/google-desktop/done?nonce=…#identityToken=…` 被 Rust 窗口拦截回传）。同时修复 `appleWebLandingOrigin` 的 api-en.lynse.ai → www.lynse.ai 映射（此前落到 www.lynse.cn）。验证：`/app/auth/google-desktop?nonce=x` 200、头像 GIF 200、/app/home 200。桌面侧（google_auth_window 命令 + login-page 接线）未提交待发版——旧桌面 + 本 web 无影响。注：本次构建包含工作区未提交的登录轮播 i18n 与 chat store 小改动（全部测试绿）。

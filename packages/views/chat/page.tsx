@@ -790,8 +790,14 @@ export function ChatPage() {
           )
         ) : (
           <div className="lyse-chat-column mx-auto w-full max-w-4xl space-y-6 px-6 py-6">
-            {messages.map((message) =>
-              message.role === "user" ? (
+            {messages.map((message, index) => {
+              const prevUserMessage =
+                message.role === "assistant"
+                  ? [...messages.slice(0, index)]
+                      .reverse()
+                      .find((entry) => entry.role === "user" && entry.content.trim().length > 0)
+                  : undefined;
+              return message.role === "user" ? (
                 <div key={message.id} className="flex justify-end">
                   <div className="flex max-w-[78%] flex-col items-end gap-1.5">
                     <UserImagePreviews attachments={message.attachments} />
@@ -867,11 +873,21 @@ export function ChatPage() {
                       resolveSourceLabel={resolveSourceLabel}
                       onOpenSource={handleOpenSource}
                       onPickFollowUp={(question) => handleSend(question)}
+                      onRegenerate={
+                        !isLoading && prevUserMessage
+                          ? () =>
+                              sendMessage(
+                                prevUserMessage.content,
+                                prevUserMessage.fileIds,
+                                Boolean(prevUserMessage.fileIds?.length),
+                              )
+                          : undefined
+                      }
                     />
                   </div>
                 </article>
-              ),
-            )}
+              );
+            })}
           </div>
         )}
       </main>
@@ -1294,6 +1310,8 @@ interface AssistantMessageProps {
   onOpenSource?: (source: string) => void;
   /** Sends a backend-suggested follow-up question as the next user message. */
   onPickFollowUp?: (question: string) => void;
+  /** Re-runs the preceding user prompt when regenerating a reply. */
+  onRegenerate?: () => void;
 }
 
 function AssistantMessage({
@@ -1310,6 +1328,7 @@ function AssistantMessage({
   resolveSourceLabel,
   onOpenSource,
   onPickFollowUp,
+  onRegenerate,
 }: AssistantMessageProps) {
   const { t } = useTranslation();
   // The poll transport types the answer out itself; `revealedAt` only drives
@@ -1413,6 +1432,7 @@ function AssistantMessage({
           messageId={message.id}
           traceId={message.traceId}
           feedback={message.feedback}
+          onRegenerate={onRegenerate}
         />
       )}
 

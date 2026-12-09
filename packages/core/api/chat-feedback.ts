@@ -9,13 +9,16 @@ export interface ChatScoreFeedbackInput {
   traceId: string;
   /** 1 = thumbs up, 0 = thumbs down. */
   value: 1 | 0;
+  /** Optional quick-attribution tags selected on thumbs down. */
+  tags?: string[];
   comment?: string;
-  /** Existing score to replace; the backend removes it before writing. */
+  /** Existing score to replace; the backend upserts or removes it before writing. */
   scoreId?: string;
   messageId?: string;
 }
 
 export interface ChatScoreFeedbackResult {
+  success?: boolean;
   scoreId: string;
 }
 

@@ -402,6 +402,7 @@ export interface ChatMessageFeedback {
   /** 1 = thumbs up, 0 = thumbs down (Langfuse boolean score values). */
   value: 1 | 0;
   scoreId?: string;
+  tags?: string[];
   comment?: string;
 }
 

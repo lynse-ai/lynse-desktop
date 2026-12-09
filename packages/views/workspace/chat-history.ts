@@ -32,6 +32,8 @@ function isMessageFeedback(value: unknown): value is ChatMessageFeedback {
   return (
     (feedback.value === 0 || feedback.value === 1) &&
     (feedback.scoreId === undefined || typeof feedback.scoreId === "string") &&
+    (feedback.tags === undefined ||
+      (Array.isArray(feedback.tags) && feedback.tags.every((tag) => typeof tag === "string"))) &&
     (feedback.comment === undefined || typeof feedback.comment === "string")
   );
 }

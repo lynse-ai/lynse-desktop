@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
 import { ChatMessageFeedback } from "./chat-message-feedback";
 
 const feedbackApi = vi.hoisted(() => ({
@@ -33,6 +34,8 @@ afterEach(() => {
   feedbackApi.submitChatScore.mockReset();
   feedbackApi.deleteChatScore.mockReset();
   store.setMessageFeedback.mockReset();
+  vi.mocked(toast.success).mockReset();
+  vi.mocked(toast.error).mockReset();
 });
 
 describe("ChatMessageFeedback", () => {
@@ -42,7 +45,7 @@ describe("ChatMessageFeedback", () => {
   });
 
   it("submits a like score and stores the returned score id", async () => {
-    feedbackApi.submitChatScore.mockResolvedValue({ scoreId: "score-1" });
+    feedbackApi.submitChatScore.mockResolvedValue({ scoreId: "user-feedback-tr_1" });
     render(<ChatMessageFeedback messageId="m1" traceId="tr_1" />);
 
     fireEvent.click(screen.getByRole("button", { name: "chat.feedback_like" }));
@@ -58,31 +61,71 @@ describe("ChatMessageFeedback", () => {
     });
     expect(store.setMessageFeedback).toHaveBeenCalledWith("m1", {
       value: 1,
-      scoreId: "score-1",
+      scoreId: "user-feedback-tr_1",
       comment: undefined,
     });
   });
 
-  it("sends the optional comment with a thumbs down", async () => {
-    feedbackApi.submitChatScore.mockResolvedValue({ scoreId: "score-2" });
-    render(<ChatMessageFeedback messageId="m1" traceId="tr_1" />);
+  it("immediately records dislike (0) on click, then updates tags and comment on submit", async () => {
+    feedbackApi.submitChatScore.mockResolvedValue({ scoreId: "user-feedback-tr_1" });
+    const { rerender } = render(<ChatMessageFeedback messageId="m1" traceId="tr_1" />);
 
     fireEvent.click(screen.getByRole("button", { name: "chat.feedback_dislike" }));
-    fireEvent.change(await screen.findByPlaceholderText("chat.feedback_comment_placeholder"), {
+
+    // Immediate score write on dislike click
+    await waitFor(() => {
+      expect(feedbackApi.submitChatScore).toHaveBeenCalledWith({
+        traceId: "tr_1",
+        value: 0,
+        comment: undefined,
+        scoreId: undefined,
+        messageId: "m1",
+      });
+    });
+
+    // Simulate store prop update while popover remains open
+    rerender(
+      <ChatMessageFeedback
+        messageId="m1"
+        traceId="tr_1"
+        feedback={{ value: 0, scoreId: "user-feedback-tr_1" }}
+      />,
+    );
+
+    const tag1 = await screen.findByRole("button", { name: "chat.feedback_tag_inaccurate" });
+    const tag2 = screen.getByRole("button", { name: "chat.feedback_tag_verbose" });
+    fireEvent.click(tag1);
+    fireEvent.click(tag2);
+    expect(tag1.getAttribute("aria-pressed")).toBe("true");
+    expect(tag2.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.change(screen.getByPlaceholderText("chat.feedback_comment_placeholder"), {
       target: { value: "Missed the attachment" },
     });
     fireEvent.click(screen.getByRole("button", { name: "chat.feedback_submit" }));
 
     await waitFor(() => {
-      expect(feedbackApi.submitChatScore).toHaveBeenCalledWith(
-        expect.objectContaining({ value: 0, comment: "Missed the attachment" }),
-      );
+      expect(feedbackApi.submitChatScore).toHaveBeenLastCalledWith({
+        traceId: "tr_1",
+        value: 0,
+        tags: ["chat.feedback_tag_inaccurate", "chat.feedback_tag_verbose"],
+        comment: "Missed the attachment",
+        scoreId: "user-feedback-tr_1",
+        messageId: "m1",
+      });
+    });
+    expect(toast.success).toHaveBeenCalledWith("chat.feedback_submitted");
+    expect(store.setMessageFeedback).toHaveBeenLastCalledWith("m1", {
+      value: 0,
+      scoreId: "user-feedback-tr_1",
+      tags: ["chat.feedback_tag_inaccurate", "chat.feedback_tag_verbose"],
+      comment: "Missed the attachment",
     });
   });
 
-  it("removes the score when the active rating is clicked again", async () => {
+  it("removes the score when the active like or dislike button is clicked again", async () => {
     feedbackApi.deleteChatScore.mockResolvedValue(undefined);
-    render(
+    const { rerender } = render(
       <ChatMessageFeedback
         messageId="m1"
         traceId="tr_1"
@@ -91,11 +134,24 @@ describe("ChatMessageFeedback", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "chat.feedback_remove" }));
-
     await waitFor(() => {
       expect(feedbackApi.deleteChatScore).toHaveBeenCalledWith("score-1");
     });
     expect(store.setMessageFeedback).toHaveBeenCalledWith("m1", undefined);
+
+    feedbackApi.deleteChatScore.mockClear();
+    rerender(
+      <ChatMessageFeedback
+        messageId="m1"
+        traceId="tr_1"
+        feedback={{ value: 0, scoreId: "score-2" }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "chat.feedback_remove" }));
+    await waitFor(() => {
+      expect(feedbackApi.deleteChatScore).toHaveBeenCalledWith("score-2");
+    });
   });
 
   it("renders icon-only buttons aligned to the toolbar in default and compact modes", () => {
@@ -128,9 +184,9 @@ describe("ChatMessageFeedback", () => {
     expect(activeBtn.className).not.toContain("text-muted-foreground");
   });
 
-  it("replaces the previous score when switching from like to dislike", async () => {
-    feedbackApi.submitChatScore.mockResolvedValue({ scoreId: "score-3" });
-    render(
+  it("replaces the previous score when switching from like to dislike and from dislike to like", async () => {
+    feedbackApi.submitChatScore.mockResolvedValue({ scoreId: "user-feedback-tr_1" });
+    const { rerender } = render(
       <ChatMessageFeedback
         messageId="m1"
         traceId="tr_1"
@@ -139,13 +195,43 @@ describe("ChatMessageFeedback", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "chat.feedback_dislike" }));
-    fireEvent.click(screen.getByRole("button", { name: "chat.feedback_submit" }));
-
     await waitFor(() => {
       expect(feedbackApi.submitChatScore).toHaveBeenCalledWith(
         expect.objectContaining({ value: 0, scoreId: "score-1" }),
       );
     });
     expect(feedbackApi.deleteChatScore).not.toHaveBeenCalled();
+
+    rerender(
+      <ChatMessageFeedback
+        messageId="m1"
+        traceId="tr_1"
+        feedback={{ value: 0, scoreId: "user-feedback-tr_1" }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "chat.feedback_like" }));
+    await waitFor(() => {
+      expect(feedbackApi.submitChatScore).toHaveBeenLastCalledWith(
+        expect.objectContaining({ value: 1, scoreId: "user-feedback-tr_1" }),
+      );
+    });
+  });
+
+  it("triggers onRegenerate from the dislike panel when provided", async () => {
+    feedbackApi.submitChatScore.mockResolvedValue({ scoreId: "user-feedback-tr_1" });
+    const onRegenerate = vi.fn();
+    render(
+      <ChatMessageFeedback
+        messageId="m1"
+        traceId="tr_1"
+        onRegenerate={onRegenerate}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "chat.feedback_dislike" }));
+    const regenBtn = await screen.findByRole("button", { name: "chat.feedback_regenerate" });
+    fireEvent.click(regenBtn);
+
+    expect(onRegenerate).toHaveBeenCalledTimes(1);
   });
 });

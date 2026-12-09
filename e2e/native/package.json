@@ -1,0 +1,13 @@
+{
+  "name": "@lynse/e2e-native",
+  "private": true,
+  "type": "module",
+  "description": "lynse-desktop macOS 原生 AX(Accessibility)确定性 UI 测试",
+  "scripts": {
+    "build": "mkdir -p bin && swiftc -O -o bin/ax tools/ax.swift",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.ts\""
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

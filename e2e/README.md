@@ -39,6 +39,19 @@ pnpm test:desktop     # playwright.desktop.config.ts，webServer 自动拉起 vi
 - `90-visual.spec.ts` 是视觉回归基线（平台相关，CI 跳过）；更新基线：
   `pnpm test:desktop 90-visual --update-snapshots`。
 
+## 原生 App 套件（native/）
+
+驱动**真实安装的 macOS 应用**（`/Applications/Lynse.app`，不是浏览器 shim）：基于
+macOS Accessibility API 的确定性断言（读控件语义状态、按语义名点击），零 AI 成本。
+
+```bash
+pnpm test:native      # 等价 cd e2e/native && npm test（首次先在里面 npm run build）
+```
+
+- 需要"辅助功能"权限授权给运行终端；测试会**冷启动真实 App 并接管鼠标**，运行期间勿操作
+- 用例写法、架构与踩坑见 `native/README.md`
+- 覆盖：冷启动冒烟、AI 助手输入框联动、主导航切换
+
 ## 真实后端联测（tests-real/ + Langfuse）
 
 `pnpm test:real` 走 web 渲染器（Next 代理）直连**真实 API**（默认

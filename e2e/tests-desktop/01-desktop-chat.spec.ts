@@ -70,7 +70,7 @@ test.describe("desktop chat panel", () => {
     const thumbnailBox = await thumbnail.boundingBox();
     await thumbnail.click();
 
-    const stage = page.getByTestId("chat-image-stage");
+    const stage = page.getByTestId("image-lightbox-stage");
     const viewport = page.viewportSize()!;
     // A fixed overlay inside the blurred, clipped sidebar inherits its bounds.
     await expect.poll(() => stage.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
@@ -78,11 +78,11 @@ test.describe("desktop chat panel", () => {
     await expect(image).toBeVisible();
     await expect.poll(async () => (await image.boundingBox())!.width).toBeGreaterThan(thumbnailBox!.width);
     const fittedWidth = (await image.boundingBox())!.width;
-    await page.getByTestId("chat-image-zoom-in").click();
-    await expect(page.getByTestId("chat-image-zoom-level")).toHaveText("125%");
+    await page.getByTestId("image-zoom-in").click();
+    await expect(page.getByTestId("image-zoom-level")).toHaveText("125%");
     await expect.poll(async () => (await image.boundingBox())!.width).toBeGreaterThan(fittedWidth);
-    await page.getByTestId("chat-image-zoom-reset").click();
-    await expect(page.getByTestId("chat-image-zoom-level")).toHaveText("100%");
+    await page.getByTestId("image-zoom-reset").click();
+    await expect(page.getByTestId("image-zoom-level")).toHaveText("100%");
     await page.screenshot({ path: test.info().outputPath("notes-image-preview.png"), animations: "disabled" });
     await page.keyboard.press("Escape");
     await expect(stage).toHaveCount(0);

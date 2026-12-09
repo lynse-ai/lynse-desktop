@@ -19,18 +19,22 @@ test("chat shows submission immediately, then live server progress and partial t
   await expect(page.getByText("Sending your question…", { exact: true })).toBeVisible({ timeout: 1000 });
   expect(mockServer.requests().some((request) => request.path === "/api/chat/poll/slow-task")).toBe(false);
   await expect(page.getByText("Waiting for the model to respond…", { exact: true })).toBeVisible();
-  await expect(page.getByText(/\d+s elapsed/)).toBeVisible();
+  // The elapsed side-counter is quiet by design: bare "Ns" (no "elapsed"
+  // suffix), rendered aria-hidden next to the shimmering status label.
+  await expect(page.getByText(/^\d+s$/, { exact: true })).toBeVisible();
   const activity = page.locator('[data-slot="activity-indicator"]');
   await expect(activity).toBeVisible();
   await expect(activity.locator(".activity-pixel").first()).toHaveCSS("animation-name", "activity-pixel");
-  // Waiting words remain stationary; only the pixel indicator animates.
+  // The waiting words shimmer while running (chat-live-shimmer), alongside
+  // the animated pixel indicator; both go still under reduced motion.
   const label = page.locator(".activity-label").filter({ hasText: "Waiting for the model to respond…" });
-  await expect(label).toHaveCSS("animation-name", "none");
+  await expect(label).toHaveCSS("animation-name", "chat-live-shimmer");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(activity.locator(".activity-pixel").first()).toHaveCSS("animation-name", "none");
-  await expect(label).toBeVisible();
+  await expect(label).toHaveCSS("animation-name", "none");
   await expect(page.getByText("Waiting for the model to respond…", { exact: true })).toBeVisible();
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(label).toHaveCSS("animation-name", "chat-live-shimmer");
   await page.screenshot({ path: test.info().outputPath("chat-waiting.png"), animations: "disabled" });
 
   mockServer.setRoute("GET /api/chat/poll/slow-task", { body: {

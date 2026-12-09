@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@lynse/core/api/client";
 import { useTranslation } from "@lynse/core/i18n/react";
 import { formatLocalTimestamp } from "./local-transcription";
+import { prepareContentImageUrl } from "./content-images";
 import type { FileDetail, RecordMarkImage } from "./types";
 
 interface RecordingMark {
@@ -88,6 +89,7 @@ export function RecordingMarksPanel({ marks, images }: ReturnType<typeof readRec
 
 function RecordingMarkPhoto({ image, label }: { image: RecordMarkImage; label: string }) {
   const { t, i18n } = useTranslation();
+  const [thumbFailed, setThumbFailed] = useState(false);
   const [originalFailed, setOriginalFailed] = useState(false);
   const [signedFailed, setSignedFailed] = useState(false);
   const originalUrl = typeof image.url === "string" ? image.url.trim() : "";
@@ -103,7 +105,12 @@ function RecordingMarkPhoto({ image, label }: { image: RecordMarkImage; label: s
     retry: false,
     gcTime: 0,
   });
-  const src = needsSignedUrl ? signedUrl : originalUrl;
+  // The tile's thumbnail is computed before first paint, so the full-size
+  // original never downloads just to show the tile — the lightbox opens it
+  // on click. Presigned originals lose the presign here the same way as
+  // summary content does.
+  const thumbnailUrl = thumbFailed ? null : prepareContentImageUrl(originalUrl);
+  const src = needsSignedUrl ? signedUrl : (thumbnailUrl ?? originalUrl);
   // 后端 timestamp 实为相对录音开始的毫秒（<24h），早先按绝对时间渲染会把
   // 8 秒显示成 1970-01-01；只有超出相对区间的大数值才按绝对时间处理。
   const rawTimestamp = Number.isFinite(image.timestamp) ? image.timestamp : NaN;
@@ -119,7 +126,11 @@ function RecordingMarkPhoto({ image, label }: { image: RecordMarkImage; label: s
           loading="lazy"
           decoding="async"
           className="max-h-72 w-full rounded-md bg-muted/50 object-contain"
-          onError={() => needsSignedUrl ? setSignedFailed(true) : setOriginalFailed(true)}
+          onError={() => {
+            if (needsSignedUrl) setSignedFailed(true);
+            else if (thumbnailUrl) setThumbFailed(true);
+            else setOriginalFailed(true);
+          }}
         />
       ) : (
         <p role="status" className="rounded-md bg-muted/50 px-2 py-5 text-center text-xs text-muted-foreground">

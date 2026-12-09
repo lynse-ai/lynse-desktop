@@ -22,68 +22,17 @@ import { clipboard } from "@milkdown/kit/plugin/clipboard";
 import { replaceAll } from "@milkdown/kit/utils";
 import remarkBreaks from "remark-breaks";
 import { api } from "@lynse/core/api/client";
+import {
+  applyOssThumbnail,
+  hasThumbnailDirective,
+  repairDataUriScheme,
+  sanitizeContentImageUrls,
+  stripContentThumbnailUrls,
+} from "./content-images";
 
 import "@milkdown/kit/prose/view/style/prosemirror.css";
 
 const PROXY_PREFIX = API_PROXY_PREFIX;
-
-/** Backend templates occasionally prefix data URIs with a marker scheme
- *  ("mindmap:data:image/png;base64,...") that no browser can load. */
-const BOGUS_DATA_URI_SCHEME = /^[a-z][a-z0-9+.-]*:data:image\//i;
-
-/** Sanitize base64 image data URIs — strip bogus scheme prefixes and whitespace
- *  that would otherwise break markdown parsing. Kept as Markdown image syntax:
- *  Milkdown renders raw inline HTML as literal text (htmlSchema), only the
- *  image node produces a real <img>. */
-function sanitizeBase64Images(markdown: string): string {
-  // Walk each ![alt](url) and rewrite the URL when needed
-  let result = "";
-  let pos = 0;
-
-  while (pos < markdown.length) {
-    const imgStart = markdown.indexOf("![", pos);
-    if (imgStart === -1) {
-      result += markdown.slice(pos);
-      break;
-    }
-
-    result += markdown.slice(pos, imgStart);
-
-    // Parse ![alt](url)
-    const altEnd = markdown.indexOf("](", imgStart + 2);
-    if (altEnd === -1) {
-      result += markdown.slice(imgStart);
-      break;
-    }
-
-    const alt = markdown.slice(imgStart + 2, altEnd);
-    const urlStart = altEnd + 2;
-
-    // Find the matching closing paren — for data URIs, scan for the last ) on the line or after base64 data
-    let urlEnd = urlStart;
-    let parenDepth = 1;
-    while (urlEnd < markdown.length && parenDepth > 0) {
-      if (markdown[urlEnd] === "(") parenDepth++;
-      else if (markdown[urlEnd] === ")") parenDepth--;
-      if (parenDepth > 0) urlEnd++;
-    }
-
-    let url = markdown.slice(urlStart, urlEnd).trim();
-    // Repair scheme-prefixed data URIs ("mindmap:data:image/png;...")
-    url = url.replace(BOGUS_DATA_URI_SCHEME, "data:image/");
-    // Base64 payloads may contain line wraps — remark truncates URLs at
-    // whitespace, which would cut the image off mid-data.
-    if (url.startsWith("data:image/")) {
-      url = url.replace(/\s+/g, "");
-    }
-
-    result += `![${alt}](${url})`;
-
-    pos = urlEnd + 1; // skip past the closing )
-  }
-
-  return result;
-}
 
 /** Fetch an image through the authenticated proxy and return a blob URL. */
 async function fetchImageAsBlob(src: string): Promise<string> {
@@ -134,7 +83,7 @@ function proxyImages(root: HTMLElement) {
     if (!src || img.dataset.proxying) continue;
 
     // Repair scheme-prefixed data URIs that slipped through as raw HTML
-    const normalizedSrc = src.replace(BOGUS_DATA_URI_SCHEME, "data:image/");
+    const normalizedSrc = repairDataUriScheme(src);
     if (normalizedSrc !== src) {
       img.src = normalizedSrc;
       src = normalizedSrc;
@@ -155,6 +104,15 @@ function proxyImages(root: HTMLElement) {
     }
 
     if (src.startsWith("blob:")) continue;
+    // Thumbnails rewritten before render load as-is; they only need the
+    // one-shot fallback to the original for when the processed variant
+    // fails. Once that fallback swapped the original in, leave it alone —
+    // re-proxying it would download the full image a second time.
+    if (hasThumbnailDirective(src)) {
+      applyOssThumbnail(img, src);
+      continue;
+    }
+    if (img.dataset.ossThumb) continue;
     img.dataset.proxying = "1";
     fetchImageAsBlob(src).then((blobUrl) => {
       if (blobUrl !== src) img.src = blobUrl;
@@ -213,8 +171,10 @@ export function SummaryMarkdownEditor({ content, onChange, onEditorReady }: Summ
   onChangeRef.current = onChange;
   onEditorReadyRef.current = onEditorReady;
 
-  // Sanitize base64 images in content to prevent parsing issues
-  const sanitizedContent = useMemo(() => sanitizeBase64Images(content), [content]);
+  // Sanitize images in content: repair base64 data URIs and rewrite OSS
+  // originals to thumbnails so the browser only ever downloads thumbnails
+  // for rendering (the original loads when the lightbox opens).
+  const sanitizedContent = useMemo(() => sanitizeContentImageUrls(content), [content]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -252,7 +212,9 @@ export function SummaryMarkdownEditor({ content, onChange, onEditorReady }: Summ
         }));
         ctx.get(listenerCtx).markdownUpdated((_ctx, markdown) => {
           if (!isInternalUpdate.current) {
-            onChangeRef.current?.(markdown);
+            // Milkdown serializes the thumbnail URLs the document was built
+            // from — hand the pristine originals back to the store.
+            onChangeRef.current?.(stripContentThumbnailUrls(markdown));
           }
         });
       })

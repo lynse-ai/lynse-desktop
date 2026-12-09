@@ -222,18 +222,18 @@ describe("ChatPage", () => {
     chat.messages = [{ ...message, thinking: "Checking the meeting context", thinkingActive: true }];
     view.rerender(<ChatPage />);
     expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByRole("button", { name: "chat.thinking_active" }).getAttribute("aria-expanded")).toBe("true");
-    // The live trace streams into a fixed-height scroll box instead of
-    // pushing the conversation apart.
-    const trace = screen.getByText("Checking the meeting context").parentElement;
-    expect(trace?.className).toContain("overflow-y-auto");
-    expect(trace?.className).toContain("max-h-40");
+    // ZCode/T3 behavior: stays collapsed in a single live line while streaming and expands on click.
+    const trigger = screen.getByRole("button", { name: "chat.thinking_active" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText("Checking the meeting context")).toBeTruthy();
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
 
-    chat.messages = [{ ...message, content: "The decision is confirmed.", thinking: "Checking the meeting context", thinkingActive: false }];
+    chat.messages = [{ ...message, content: "The decision is confirmed.", thinking: "Checking the meeting context", thinkingActive: false, thinkingDurationMs: 2_000 }];
     chat.isLoading = false;
     view.rerender(<ChatPage />);
     expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByRole("button", { name: "chat.thought_process" }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("button", { name: /chat\.thought_process/ }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByText("The decision is confirmed.")).toBeTruthy();
   });
 
@@ -253,7 +253,7 @@ describe("ChatPage", () => {
     expect(screen.getByRole("status").textContent).toBe("chat.thinking_active");
   });
 
-  it("shows WorkLog summaries while running and folds them when the answer completes", () => {
+  it("shows a single live WorkLog row while running and folds into a semantic summary when answered", () => {
     const start = Date.now();
     chat.messages = [{
       id: "a1",
@@ -267,10 +267,10 @@ describe("ChatPage", () => {
     }];
     chat.isLoading = true;
     const view = render(<ChatPage />);
-    expect(screen.getByText("views/chat/page.tsx")).toBeTruthy();
+    // Live multi-step group renders one rolling row tracking the active tool, with no duplicate status pill.
     expect(screen.getByText("pnpm test")).toBeTruthy();
+    expect(screen.queryByText("views/chat/page.tsx")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByText(/chat\.worked_for/)).toBeTruthy();
 
     chat.messages = [{
       id: "a1",
@@ -287,7 +287,7 @@ describe("ChatPage", () => {
     view.rerender(<ChatPage />);
     expect(screen.getByText("All checks passed.")).toBeTruthy();
     expect(screen.queryByText("views/chat/page.tsx")).toBeNull();
-    const workToggle = screen.getByRole("button", { name: /chat\.work_summary/ });
+    const workToggle = screen.getByRole("button", { name: /chat\.work_group_explore_one/ });
     expect(workToggle.getAttribute("aria-expanded")).toBe("false");
   });
 

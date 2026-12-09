@@ -72,7 +72,7 @@ import { isFreshlyRevealed } from "../workspace/chat-reveal";
 import { ChatAttachments } from "./chat-attachments";
 import { ChatImagePicker, ChatImageTray, UserImagePreviews, imageAttachments, attachmentInput, imageCopy, useChatImages } from "./chat-images";
 import { ChatConnectionCards } from "./chat-connection-cards";
-import { ThinkingBlock, ToolActivity, TurnStatusRow } from "./chat-reasoning";
+import { AssistantWorkTimeline, TurnStatusRow } from "./chat-reasoning";
 import { FollowUpChips } from "./chat-follow-ups";
 import { ChatSources } from "./chat-sources";
 import { ChatMessageFeedback } from "./chat-message-feedback";
@@ -837,15 +837,6 @@ export function ChatPage() {
                       <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-3xs font-medium text-primary">
                         {activeProvider === "workbuddy" ? "WorkBuddy Agent" : t("chat.assistant_badge")}
                       </span>
-                      {message.id === streamingMessageId &&
-                        !message.thinkingActive &&
-                        !message.toolUses?.some((tool) => tool.state === "running") &&
-                        !message.content && (
-                        <span className="flex items-center gap-1.5 text-2xs text-muted-foreground/75">
-                          <span className="size-1.5 rounded-full bg-primary animate-ping" />
-                          {t("chat.responding")}
-                        </span>
-                      )}
                     </div>
                     <AssistantMessage
                       message={message}
@@ -1325,9 +1316,11 @@ function AssistantMessage({
   // the staggered entrance of attachments / support link after the text lands.
   const revealed = isFreshlyRevealed(message);
   const waitingForConfirm = !!message.confirm && message.confirm.resolvedChoice === undefined;
-  const hasRunningTool = !!message.toolUses?.some((tool) => tool.state === "running");
-  const showActivity = isStreaming && !message.thinkingActive && !hasRunningTool && !waitingForConfirm;
   const workSettled = !isStreaming || Boolean(message.content) || Boolean(message.error);
+  const hasLiveWork = Boolean(
+    isStreaming && (message.thinkingActive || (message.toolUses?.length && !workSettled)),
+  );
+  const showActivity = isStreaming && !hasLiveWork && !waitingForConfirm;
 
   // 转为待办 — offered on assistant answers carrying checkbox/bullet todo
   // items (see chat-todos.ts). Converted state is per-bubble; re-running a
@@ -1476,19 +1469,13 @@ function AssistantMessage({
         </div>
       ) : (
         <>
-          {message.thinking && (
-            <div className="mb-2.5">
-              <ThinkingBlock
-                text={message.thinking}
-                active={isStreaming && message.thinkingActive && !waitingForConfirm}
-                startedAt={message.thinkingStartedAt}
-              />
-            </div>
-          )}
-
-          {!!message.toolUses?.length && (
-            <div className="mb-2.5">
-              <ToolActivity
+          {(message.thinking?.trim() || message.thinkingActive || !!message.toolUses?.length) && (
+            <div className="mb-2">
+              <AssistantWorkTimeline
+                thinking={message.thinking}
+                thinkingActive={isStreaming && message.thinkingActive && !waitingForConfirm}
+                thinkingStartedAt={message.thinkingStartedAt}
+                thinkingDurationMs={message.thinkingDurationMs}
                 tools={message.toolUses}
                 settled={workSettled}
                 startedAt={message.timestamp}
@@ -1509,8 +1496,6 @@ function AssistantMessage({
             // server-side and speaks through attachment cards, which render
             // below — keep the bubble body empty instead of spinning forever.
             null
-          ) : hasRunningTool && isStreaming ? (
-            <TurnStatusRow active startedAt={message.timestamp} />
           ) : showActivity ? (
             <ChatActivity status={message.status} startedAt={message.timestamp} className="text-13" />
           ) : null}

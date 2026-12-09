@@ -302,6 +302,7 @@ describe("reasoning and tool activity", () => {
     emit(run, { type: "thinking", delta: "" });
     message = store.getState().messages.at(-1)!;
     expect(message.thinkingActive).toBe(false);
+    expect(message.thinkingDurationMs).toEqual(expect.any(Number));
 
     emit(run, { type: "content", delta: "答案" });
     message = store.getState().messages.at(-1)!;

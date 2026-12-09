@@ -418,6 +418,8 @@ export interface ChatMessage {
   thinkingActive?: boolean;
   /** When the first reasoning delta landed (drives the thinking elapsed timer). */
   thinkingStartedAt?: number;
+  /** Frozen reasoning duration in ms once the reasoning trace finishes. */
+  thinkingDurationMs?: number;
   /** Tool calls announced during the turn, in call order. */
   toolUses?: ChatToolUse[];
   /** When the turn settled (done / error / stopped); drives "Worked for Ns". */

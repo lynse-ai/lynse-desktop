@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "@lynse/core/i18n/react";
+import { cn } from "@lynse/ui/lib/utils";
 import { WAITING_POOL } from "./use-chat";
 import { ActivityLabel } from "@lynse/ui/components/ui/activity-indicator";
 
@@ -64,8 +65,16 @@ export function WaitingText({
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
   }, [startedAt]);
-  return <span className={className}>
-    <span role="status"><ActivityLabel text={text} /></span>
-    {startedAt != null && <span aria-hidden="true" className="ml-2 tabular-nums text-muted-foreground">{t("chat.waiting_elapsed", { seconds })}</span>}
-  </span>;
+  return (
+    <span className={cn("inline-flex items-center gap-2", className)}>
+      <span role="status">
+        <ActivityLabel text={text} className="chat-live-shimmer font-normal text-foreground/85" />
+      </span>
+      {startedAt != null && seconds >= 1 && (
+        <span aria-hidden="true" className="tabular-nums text-2xs text-muted-foreground/70">
+          {t("chat.elapsed_seconds", { seconds })}
+        </span>
+      )}
+    </span>
+  );
 }

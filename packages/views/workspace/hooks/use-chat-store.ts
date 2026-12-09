@@ -151,6 +151,14 @@ export function classifyStatus(raw: string): string | null {
   return null;
 }
 
+function freezeThinkingDuration(message: ChatMessage, now = Date.now()): number | undefined {
+  if (message.thinkingDurationMs !== undefined) return message.thinkingDurationMs;
+  if (message.thinkingActive && message.thinkingStartedAt !== undefined) {
+    return Math.max(0, now - message.thinkingStartedAt);
+  }
+  return undefined;
+}
+
 export interface ToolUseDetails {
   summary?: string;
   input?: string;
@@ -464,12 +472,15 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
     switch (evt.type) {
       case "status": {
         // Status ticks double as tool announcements ("调用工具: search_meetings"),
-        // so a classified status also opens/refreshes a ZCode-style tool row.
+        // so a classified status also opens/refreshes a WorkLog tool row.
         const toolKey = classifyStatus(evt.text);
+        const announcedTool = toolKey && toolKey !== STATUS_FALLBACK ? toolKey : null;
         writeMessage((m) => ({
           ...m,
           status: toolKey ?? evt.text,
-          toolUses: toolKey && toolKey !== STATUS_FALLBACK ? upsertToolUse(m.toolUses, toolKey, undefined, "running") : m.toolUses,
+          thinkingActive: announcedTool ? false : m.thinkingActive,
+          thinkingDurationMs: announcedTool ? freezeThinkingDuration(m) : m.thinkingDurationMs,
+          toolUses: announcedTool ? upsertToolUse(m.toolUses, announcedTool, undefined, "running") : m.toolUses,
         }));
         break;
       }
@@ -486,6 +497,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
             content: display,
             // The answer is streaming: reasoning is over and pending tools finished.
             thinkingActive: false,
+            thinkingDurationMs: freezeThinkingDuration(m),
             toolUses: closeRunningTools(m.toolUses),
           }));
         } else {
@@ -493,6 +505,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
             ...m,
             content: redactMeetingIds(m.content + evt.delta, { streaming: true }),
             thinkingActive: false,
+            thinkingDurationMs: freezeThinkingDuration(m),
             toolUses: closeRunningTools(m.toolUses),
           }));
         }
@@ -504,8 +517,9 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           thinking: evt.delta ? (m.thinking ?? "") + evt.delta : m.thinking,
           thinkingActive: evt.delta ? true : false,
           // Stamp the timer on the first reasoning delta so the block can show
-          // "思考 N 秒" while live and "已思考 N 秒" once folded.
+          // live elapsed time while active and freeze duration once settled.
           thinkingStartedAt: evt.delta ? (m.thinkingStartedAt ?? Date.now()) : m.thinkingStartedAt,
+          thinkingDurationMs: evt.delta ? m.thinkingDurationMs : freezeThinkingDuration(m),
         }));
         break;
       case "tool":
@@ -514,8 +528,9 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           writeMessage((m) => ({
             ...m,
             // Starting a tool call ends any prior live thinking state so the UI
-            // does not stay stuck on "Thinking · Ns" while tools execute.
+            // does not stay stuck on "Thinking" while tools execute.
             thinkingActive: toolState === "running" ? false : m.thinkingActive,
+            thinkingDurationMs: toolState === "running" ? freezeThinkingDuration(m) : m.thinkingDurationMs,
             toolUses: upsertToolUse(m.toolUses, evt.name, evt.id, toolState, Date.now(), {
               summary: evt.summary,
               input: evt.input,
@@ -550,6 +565,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           error: undefined,
           errorMessage: undefined,
           thinkingActive: false,
+          thinkingDurationMs: freezeThinkingDuration(m),
           toolUses: closeRunningTools(m.toolUses),
           sources: evt.sources ? evt.sources.map((source) => redactMeetingIds(source)) : m.sources,
           attachments: evt.attachments ?? m.attachments,
@@ -659,6 +675,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           error: true,
           errorMessage: evt.message,
           thinkingActive: false,
+          thinkingDurationMs: freezeThinkingDuration(m),
           toolUses: closeRunningTools(m.toolUses, "error"),
           completedAt: Date.now(),
           workbuddyAuthRequired: evt.workbuddyAuthRequired || m.workbuddyAuthRequired,
@@ -1255,7 +1272,11 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
       const settle = (messages: ChatMessage[]) => messages
         .filter((message) => message.id !== run.assistantId || !isEmptyAssistantPlaceholder(message))
         .map((message) => message.id === run.assistantId ? {
-          ...message, status: undefined, thinkingActive: false, toolUses: closeRunningTools(message.toolUses),
+          ...message,
+          status: undefined,
+          thinkingActive: false,
+          thinkingDurationMs: freezeThinkingDuration(message),
+          toolUses: closeRunningTools(message.toolUses),
           completedAt: message.completedAt ?? Date.now(),
           stopped: true,
           confirm: message.confirm?.workbuddy ? undefined : message.confirm,

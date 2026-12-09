@@ -89,35 +89,39 @@
   opacity: 0.9;
 }
 
-/* T3 Code-inspired live activity shimmer for active thinking/tool labels */
+/* ZCode / T3 Code-inspired live activity shimmer for active thinking/tool verbs */
 @keyframes chat-live-shimmer {
   0% {
-    background-position: 120% 0;
+    background-position: 100% 0;
   }
   100% {
-    background-position: -120% 0;
+    background-position: -100% 0;
   }
 }
 
 .chat-live-shimmer {
+  display: inline-block;
   background-image: linear-gradient(
     90deg,
-    currentColor 0%,
-    currentColor 38%,
-    color-mix(in srgb, currentColor 45%, var(--primary)) 50%,
-    currentColor 62%,
-    currentColor 100%
+    color-mix(in srgb, var(--foreground) 88%, transparent) 0%,
+    color-mix(in srgb, var(--foreground) 88%, transparent) 34%,
+    color-mix(in srgb, var(--foreground) 24%, transparent) 50%,
+    color-mix(in srgb, var(--foreground) 88%, transparent) 66%,
+    color-mix(in srgb, var(--foreground) 88%, transparent) 100%
   );
-  background-size: 220% 100%;
+  background-size: 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
+  color: transparent;
   -webkit-text-fill-color: transparent;
-  animation: chat-live-shimmer 2.1s linear infinite;
+  animation: chat-live-shimmer 3.2s linear infinite;
+  will-change: background-position;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .chat-live-shimmer {
     background-image: none;
+    color: inherit;
     -webkit-text-fill-color: currentColor;
     animation: none;
   }

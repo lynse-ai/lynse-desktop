@@ -39,6 +39,7 @@ import { toast } from "sonner";
 import { AssistantAvatar } from "../assistant";
 import { getEffectiveEdition } from "@lynse/core/config";
 import { useTranslation } from "@lynse/core/i18n/react";
+import i18n from "i18next";
 import {
   getWorkBuddyToken,
   isWorkBuddyNotBoundError,
@@ -1394,6 +1395,15 @@ function AssistantMessage({
   onRegenerate,
 }: AssistantMessageProps) {
   const { t } = useTranslation();
+  // Reply time shown at the right end of the action toolbar, aligned with the icons.
+  const replyTime = useMemo(() => {
+    const ts = message.completedAt || message.timestamp;
+    if (!ts || !Number.isFinite(ts)) return "";
+    return new Intl.DateTimeFormat(i18n.language, {
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(ts));
+  }, [message.completedAt, message.timestamp, i18n.language]);
   // The poll transport types the answer out itself; `revealedAt` only drives
   // the staggered entrance of attachments / support link after the text lands.
   const revealed = isFreshlyRevealed(message);
@@ -1438,21 +1448,15 @@ function AssistantMessage({
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 px-2.5 gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/70 rounded-lg transition-colors"
+          className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
           onClick={onCopy}
           title={copied ? t("chat.copied") : t("chat.copy")}
           aria-label={copied ? t("chat.copied") : t("chat.copy")}
         >
           {copied ? (
-            <>
-              <Check className="size-3.5 text-success" />
-              <span className="text-success font-medium text-2xs">{t("chat.copied")}</span>
-            </>
+            <Check className="size-3.5 text-success" />
           ) : (
-            <>
-              <Copy className="size-3.5" />
-              <span className="text-2xs">{t("chat.copy")}</span>
-            </>
+            <Copy className="size-3.5" />
           )}
         </Button>
       )}
@@ -1624,9 +1628,9 @@ function AssistantMessage({
 
       <ChatHumanSupportCard link={message.humanSupportLink} revealed={revealed} />
 
-      {/* Turn Action Toolbar: Copy, Insert to note, Feedback, Convert to todo, Sources */}
-      {hasMessageActions || message.sources?.length ? (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      {/* Turn Action Toolbar: Copy, Insert to note, Feedback, Convert to todo, Sources, time */}
+      {hasMessageActions || message.sources?.length || replyTime ? (
+        <div className="mt-2.5 flex w-full flex-wrap items-center gap-2">
           {hasMessageActions && messageActions}
           {!!message.sources?.length && (
             <ChatSources
@@ -1635,6 +1639,14 @@ function AssistantMessage({
               content={message.content}
               onOpen={onOpenSource}
             />
+          )}
+          {replyTime && (
+            <time
+              className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground/70"
+              dateTime={new Date(message.completedAt || message.timestamp).toISOString()}
+            >
+              {replyTime}
+            </time>
           )}
         </div>
       ) : null}

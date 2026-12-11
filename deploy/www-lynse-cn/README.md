@@ -5,6 +5,7 @@
 首次部署：2026-11-11（release /opt/lynse-web-cn/releases/20261111-0218，bundle sha256 89a1e57a…）。
 
 后续发版记录：
+- Web 0.1.6 于 2026-12-11 发布。版本目录为 `releases/20261211-111819-web-0.1.6`，bundle SHA-256 为 `8f44610480dbe4e4659802aa8d750cef1a8b43098bf17cf02e1b7d64984ae184`。与 www.lynse.ai 同批内容：聊天回复操作栏调整（复制按钮纯图标、三个操作图标统一 28px 对齐、回复时间显示在操作栏最右侧）+ 胶囊化聊天输入框重构（桌面 1.3.3 同内容）。走 OSS 中转 + 云助手。验证：/app/ 302、/app/home 200、/app/chat 200、头像 GIF 200。回滚目标：`releases/20261209-153145-web-0.1.5`。
 - Web 0.1.5 于 2026-12-09 发布。版本目录为 `releases/20261209-153145-web-0.1.5`，bundle SHA-256 为 `acb842a5237844fde7a98224236d3887f47dc01a2a8da5abc5d7a70ed162375b`。与 www.lynse.ai 同批内容：聊天反馈升级（点踩即时记分 + 快捷归因标签面板 + 500 字备注，赞踩原位切换/撤销）；配套后端 lynclaw-pi Langfuse 反馈链路同日上线（CloudRun 版本 139）。走 OSS 中转 + 云助手。验证：/app/ 302、/app/home 200、/app/chat 200、头像 GIF 200。回滚目标：`releases/20261209-114219-web-0.1.4`。
 - Web 0.1.4 于 2026-12-09 发布。版本目录为 `releases/20261209-114219-web-0.1.4`，bundle SHA-256 为 `301f0cc96a66f25d4332045768bca36067be9544b477e250961e018fd9c83c2c`。与 www.lynse.ai 同批内容：聊天回复工作过程展示重构（思考单行实时追尾、思维链与工具调用统一时间线、完成后一行语义摘要、工具行降噪、侧边栏头像错位修复）、附件下载拒绝 HTML 兜底页存为损坏 PDF。走 OSS 中转 + 云助手。验证：/app/ 302、/app/home 200、/app/chat 200、头像 GIF 200。回滚目标：`releases/20261208-182231-web-0.1.3`。
 - Web 0.1.3 于 2026-12-08 发布。版本目录为 `releases/20261208-182231-web-0.1.3`，bundle SHA-256 为 `9aab69934c2245d685b3c5e3155e6a82d3696c096737855f3e459de16c635863`。与 www.lynse.ai 同批内容：插件中心/转写模型页（模型按家族分组 + 卡内规格选择，五语言文案）、API 通用错误码回退可读文案、聊天提交失败诊断日志；构建修复 apps/web plugins 页缺 `"use client"` 的 Server Component 构建错误。回滚目标：`releases/20261203-141610-web-0.1.2`。
